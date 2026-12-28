@@ -1315,7 +1315,8 @@ const FEATURE_RAW=[
   'Flagship panel: Bloodshot install profile + Blood Browser + fleet live view/takeover/tabs|d',
   'Blood Browser optional profile: MCP guide, public-pages-only (pre-alpha, unaudited TLS)|p',
   'Catalog: blood-browser/gods-eye-view/teledisco (backup-only) tier-ranked|d',
-  'Video research 3: Gods Eye/AI hacking agents/TeleDisco/Blood Browser/Cyber Girl|d'],
+  'Video research 3: Gods Eye/AI hacking agents/TeleDisco/Blood Browser/Cyber Girl|d',
+  'Mascot baby robot: sticky header, 10 animated states from tool/realtime events, anonymous defaults, telemetry locked off|d'],
   ['Missing/external','Native computer-use desktop control|x','Phone/Android device control|x',
   'Multi-user accounts/teams|x','Real-time voice conversation (PSTN/phone)|x',
   'Free uncensored video gen API (none verified)|x','Persistent disk on free tiers|x',
@@ -1371,7 +1372,7 @@ const tryLib=n=>{try{return require('./lib/'+n);}catch{return null;}};
 const fleetLib=tryLib('browser-fleet'),mediaLib=tryLib('media'),termLib=tryLib('terminal'),
  voiceCallLib=tryLib('voice-call'),voiceLocalLib=tryLib('voice-local'),
  secLib=tryLib('security-agent'),filmLib=tryLib('film-studio'),readerLib=tryLib('reader'),videoFeatLib=tryLib('video-features'),
- toolsRegLib=tryLib('tools-registry');
+ toolsRegLib=tryLib('tools-registry'),mascotLib=tryLib('mascot');
 let fleetMgr=null,termMgr=null,callMgr=null,voiceLocalClient=null;
 const V51_TOOLS=new Set();
 function registerV51(name,desc,params){if(TOOLS.some(t=>t.name===name))return;
@@ -1554,7 +1555,7 @@ function v51Status(){return{
  fleet:!!fleetLib,media:!!mediaLib,terminal:!!termLib,voiceCall:!!voiceCallLib,
  voiceLocal:!!voiceLocalLib,security:!!secLib,film:!!filmLib,reader:!!readerLib,videoFeatures:!!videoFeatLib,
  terminalPty:termMgr?termMgr.ptyAvailable():(termLib?undefined:null),
- routing:routingMode(),tools51:V51_TOOLS.size,toolsRegistry:!!toolsRegLib};}
+ routing:routingMode(),tools51:V51_TOOLS.size,toolsRegistry:!!toolsRegLib,mascot:!!mascotLib};}
 async function runToolV5(name,a={},ctx={}){const chatId=ctx.chatId||'default';
  const v51=await runToolV51(name,a,ctx);if(v51!==null)return v51;
  if(BROWSER_TOOLS.includes(name)){if(!browserLib)return{error:'lib/browser.js not present'};
@@ -1697,7 +1698,9 @@ async function searchV5(q,chatId){if(process.env.TAVILY_API_KEY){try{
  const d=await browserSearch(q,chatId);return{engine:'DuckDuckGo',...d};}
 
 /* ===== http ===== */
-const INDEX=fs.readFileSync(path.join(__dirname,'public','index.html'));
+const INDEX=(()=>{let h=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
+ if(mascotLib&&mascotLib.CLIENT_SNIPPET)h=h.replace('</body>',mascotLib.CLIENT_SNIPPET+'</body>');
+ return h;})();
 const MANIFEST=JSON.stringify({name:'W Agent by Muhammed Wali',short_name:'W Agent',
   start_url:'/',display:'standalone',background_color:'#070812',theme_color:'#0b0e1e',
   icons:[{src:'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%230b0e1e%22/><text x=%2250%22 y=%2268%22 font-size=%2260%22 text-anchor=%22middle%22 fill=%22%2300e5ff%22 font-family=%22sans-serif%22 font-weight=%22bold%22>W</text></svg>',sizes:'any',type:'image/svg+xml'}]});

@@ -6,7 +6,7 @@ fallback. Default model chain is abliterated/uncensored providers only —
 filtered providers (OpenRouter/Groq) stay quarantined unless `ALLOW_FILTERED=1`.
 
 **v5.2.0 at a glance (verified by boot + tests, see below):**
-125-feature checklist (**94 done / 23 partial / 8 external** — `GET /api/features`),
+126-feature checklist (**95 done / 23 partial / 8 external** — `GET /api/features`),
 **166 registered tools** in the Tools registry (161 agent-callable +
 UI-only/terminal-takeover entries; **★ Tools tab**, `GET /api/tools`),
 **179-entry catalog** (`catalog.json` v4.3.3: 63 LLM, 15 search,
@@ -177,15 +177,23 @@ ToS risk, never the only copy), all tier B reference/selfhost,
 videos (ARTEX/Strix/PentAGI) stay reference-only — no offensive automation
 integrated; Cyber Girl's 11-tool list was not obtained (no transcript).
 Research: `docs/VIDEO_RESEARCH_3.md`. Tests: `tools-tests/` (8/8).
+- **Mascot** (`lib/mascot.js`): original baby-robot in a sticky header
+  (`#w-mascot-root`, snippet injected by the server), 10 animated states
+  (idle/typing/searching/browsing/coding/calling/thinking/done/error/
+  sleeping) driven live by chat stream, tool start/finish, realtime and
+  voice-call events. Anonymous by default (generic name, blurred previews),
+  **telemetry locked off** — the client makes no network calls, prefs stay
+  in localStorage; tap = wave + status, long-press/right-click = privacy
+  menu. Tests: `mascot-tests/` (7/7).
 
 ## Verify it yourself
 ```bash
 npm run check                      # server.js + all lib/*.js
 WAGENT_MOCK=1 AGENT_PASSWORD=test PORT=3847 node server.js
-curl localhost:3847/healthz        # version 5.2.0, catalog 179, features 125, tools 161
+curl localhost:3847/healthz        # version 5.2.0, catalog 179, features 126, tools 161
 curl -b cookies.txt localhost:3847/api/tools   # after login: 166 tools + flagship panel
 curl localhost:3847/api/features   # 401 until you POST /api/login
-npm test                           # 103 tests incl. tools-tests (8)
+npm test                           # 110 tests incl. tools-tests (8) + mascot-tests (7)
 ```
 
 ## Honest limits

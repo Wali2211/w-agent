@@ -32,6 +32,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <input id="pw" type="password" placeholder="Agent password" style="width:100%">
 <p><button class="primary" id="loginBtn" style="width:100%">Enter</button></p><p id="loginErr" class="small"></p></div>
 <div id="app" class="hidden" style="display:flex;flex-direction:column;height:100dvh">
+<div id="w-mascot-root"></div>
 <header><h1>W <span>Agent</span></h1>
 <select id="provider" title="Provider"></select><select id="model" title="Model"></select>
 <button id="installBtn" class="hidden">Install</button><button id="themeBtn">◐</button></header>
@@ -191,6 +192,10 @@ scene outro duration=2
 <script src="/tools-client.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+/* v5.2 mascot: baby-robot header states from tool/realtime events (lib/mascot.js,
+   injected by server; anonymous defaults, telemetry locked off, no network calls) */
+function mascotEv(e){try{if(window.WMascot)WMascot.fromToolEvent(e);}catch{}}
+function mascotState(st){try{if(window.WMascot)WMascot.setState(st);}catch{}}
 let providers=[],chatId=localStorage.getItem('wa_chat')||'default',history=JSON.parse(localStorage.getItem('wa_hist')||'[]'),
  settings=JSON.parse(localStorage.getItem('wa_set')||'{"temperature":0.7,"maxSteps":12,"tts":false}'),
  imageData=null,deferredInstall=null;
@@ -311,7 +316,7 @@ $('importBtn').onclick=()=>$('importFile').click();
 $('importFile').onchange=async()=>{const f=$('importFile').files[0];if(!f)return;
  const data=JSON.parse(await f.text());
  await api('/api/import',{method:'POST',body:JSON.stringify(data)});alert('Imported');};
-function toolCard(e){const d=document.createElement('div');d.className='tool';
+function toolCard(e){mascotEv({tool:e.tool,status:e.result&&e.result.error?'error':'done'});const d=document.createElement('div');d.className='tool';
  const title=(e.tool==='browser_open'||e.tool==='browser_search')?'🌐 Browser':e.tool;
  d.innerHTML=`<b>${title}</b> <span class="small">${JSON.stringify(e.args||{}).slice(0,160)}</span>`;
  const pre=document.createElement('pre');
@@ -333,7 +338,7 @@ async function decide(token,approved,el){el.remove();$('status').textContent='Wo
 function handleEvents(events){events.forEach(e=>{
  if(e.type==='tool')toolCard(e);if(e.type==='plan')planCard(e.todos);
  if(e.type==='fallback')addMsg('assistant','↪ '+e.from+' failed, trying next uncensored provider… '+e.error);});}
-function finishReply(d){$('status').textContent='';
+function finishReply(d){$('status').textContent='';mascotState(d.error?'error':(d.pendingApproval?'thinking':'done'));
  if(d.error)return addMsg('assistant','Error: '+d.error);
  addMsg('assistant',d.reply,(d.provider||'')+' · '+(d.model||''));
  history.push({role:'assistant',content:d.reply});saveHist();
@@ -378,7 +383,7 @@ async function send(){const text=$('input').value.trim();if(!text&&!imageData)re
  const content=imageData?[{type:'text',text:text||'Describe this image'},
    {type:'image_url',image_url:{url:imageData}}]:text;
  history.push({role:'user',content});saveHist();imageData=null;$('imgName').textContent='';
- $('status').textContent='Thinking…';
+ $('status').textContent='Thinking…';mascotState('thinking');
  const bubble=addMsg('assistant','');let streamed='';
  try{const r=await api('/api/chat/stream',{method:'POST',body:JSON.stringify({
    messages:history,chatId,reflect:$('reflect').checked,planner:$('planner').checked,provider:$('provider').value,model:$('model').value,
@@ -388,14 +393,14 @@ async function send(){const text=$('input').value.trim();if(!text&&!imageData)re
    buf+=dec.decode(value,{stream:true});let i;
    while((i=buf.indexOf('\n\n'))>=0){const chunk=buf.slice(0,i);buf=buf.slice(i+2);
     if(!chunk.startsWith('data:'))continue;const e=JSON.parse(chunk.slice(5));
-    if(e.type==='token'){streamed+=e.text;bubble.textContent=streamed;bubble.scrollIntoView();}
+    if(e.type==='token'){mascotState('typing');streamed+=e.text;bubble.textContent=streamed;bubble.scrollIntoView();}
     else if(e.type==='status')$('status').textContent=e.text;
-    else if(e.type==='tool_start')$('status').textContent='Running '+e.tool+'…';
+    else if(e.type==='tool_start'){$('status').textContent='Running '+e.tool+'…';mascotEv({tool:e.tool,status:'running'});}
     else if(e.type==='tool')toolCard(e);
     else if(e.type==='plan')planCard(e.todos);
     else if(e.type==='fallback')addMsg('assistant','↪ '+e.from+' failed, next provider…');
     else if(e.type==='done'){bubble.remove();finishReply(e);}
-    else if(e.type==='error'){bubble.remove();addMsg('assistant','Error: '+e.error);$('status').textContent='';}}}
+    else if(e.type==='error'){bubble.remove();addMsg('assistant','Error: '+e.error);$('status').textContent='';mascotState('error');}}}
  }catch(e){bubble.remove();if(e.message!=='login')addMsg('assistant','Error: '+e.message);$('status').textContent='';}}
 $('send').onclick=send;
 $('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
@@ -477,17 +482,19 @@ function initRealtime(){if(rtClient||typeof WRealtime==='undefined')return;
    (()=>{const d=Math.random().toString(36).slice(2);localStorage.setItem('wa_device',d);return d;})()});
   rtClient.subscribe('chat:'+chatId);
   rtClient.on('*',(d,m)=>{if(m&&m.channel&&m.channel.startsWith('subagent:'))loadSubs();
-   if(d&&(d.type==='tool'||d.type==='plan')){$('status').textContent='Live: '+(d.tool||d.type);}});
+   if(d&&(d.type==='tool'||d.type==='plan')){$('status').textContent='Live: '+(d.tool||d.type);mascotEv({tool:d.tool||d.type,status:'running'});}});
   rtClient.on('_open',()=>{$('dbBanner').textContent+=' · ⚡ realtime live';});
   rtClient.on('browser:frame',d=>{if(d&&d.base64){const img=$('fleetFrame');
    img.src='data:'+(d.mime||'image/jpeg')+';base64,'+d.base64;img.style.display='block';}});
-  rtClient.on('browser:state',()=>{if(!$('tab-fleet').classList.contains('hidden'))loadFleet();});
+  rtClient.on('browser:state',()=>{mascotState('browsing');if(!$('tab-fleet').classList.contains('hidden'))loadFleet();});
   ['terminal:output','terminal:state','terminal:takeover','terminal:approval','terminal:exit']
    .forEach(ev=>rtClient.on(ev,d=>{if(wt)wt.handleMessage({event:ev,data:d});}));
  }catch{}}
 /* ===== v5.1 UI: fleet / media+film / terminal / voice call / top APIs ===== */
-async function uiTool(name,args){const r=await api('/api/tool',{method:'POST',
- body:JSON.stringify({name,args:args||{},chatId})});return r.json();}
+async function uiTool(name,args){mascotEv({tool:name,status:'running'});
+ const r=await api('/api/tool',{method:'POST',
+ body:JSON.stringify({name,args:args||{},chatId})});const d=await r.json();
+ mascotEv({tool:name,status:d&&d.error?'error':'done'});return d;}
 async function loadFleet(){try{const r=await api('/api/fleet/status?chat='+encodeURIComponent(chatId));
  const d=await r.json();
  $('fleetStatus').textContent=d.error?d.error:
@@ -567,10 +574,10 @@ function callLog(who,text){const d=document.createElement('div');d.className='to
 $('callStart').onclick=async()=>{if(typeof WVoiceCall==='undefined')
   return alert('voice-call client not loaded');
  voiceCall=new WVoiceCall({voice:$('callVoice').value,
-  onState:s=>{$('callState').textContent=(s.state||s)+(s.muted?' (muted)':'');},
+  onState:s=>{$('callState').textContent=(s.state||s)+(s.muted?' (muted)':'');mascotState('calling');},
   onTimer:t=>{$('callTimer').textContent=t.display||t;},
   onTranscript:e=>{if(e.final!==false)callLog(e.role==='agent'?'W Agent':'You',e.text||'');},
-  onError:e=>callLog('error',e.message||e.code||'error')});
+  onError:e=>{callLog('error',e.message||e.code||'error');mascotState('error');}});
  try{await voiceCall.start();$('callState').textContent='connecting…';}
  catch(e){alert('Mic/call failed: '+e.message+' (HTTPS + mic permission needed)');}};
 $('callMute').onclick=()=>{if(!voiceCall)return;callMuted=!callMuted;
