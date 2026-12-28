@@ -1,9 +1,137 @@
-# W Agent v3 by Muhammed Wali
+# W Agent v5 by Muhammed Wali
 
-Connect **any account**, install **plugins**, persist on a **free cloud DB**,
-run on **uncensored models only**. Mobile-first PWA, zero npm dependencies,
-sleeps on demand on Render free. Research: `docs/RESEARCH.md`.
-Free VPS hunt: `docs/FREE_VPS.md`.
+Private, mobile-first, **uncensored-first** task agent. **VPS-first**
+(Altare 4GB primary, always-on Docker stack); Render free is only a sleeping
+fallback. Default model chain is abliterated/uncensored providers only —
+filtered providers (OpenRouter/Groq) stay quarantined unless `ALLOW_FILTERED=1`.
+
+**v5.0.0 at a glance (verified by boot + tests, see below):**
+110-feature checklist (**86 done / 16 partial / 8 external** — `GET /api/features`),
+**100 tools**, **166-entry catalog** (`catalog.json`: 62 LLM, 15 search, 13 browser,
+13 image, 14 video, 10 voice-STT, 13 voice-TTS, 8 embeddings, 8 hosting,
+5 database, 5 domain), real Chromium browser + adblock, realtime WebSockets,
+voice STT/TTS routing, per-chat isolation, Docker VPS stack.
+
+## Install — VPS first (Altare)
+
+```bash
+git clone https://github.com/Wali2211/w-agent.git && cd w-agent
+./install.sh --core    # Altare 4GB: w-agent + Caddy (HTTPS) + Postgres + Redis
+./install.sh --full    # 8GB host: core + MinIO + browser-worker + Uptime Kuma
+# or one-liner:
+curl -fsSL https://raw.githubusercontent.com/Wali2211/w-agent/main/install.sh | bash -s -- --core
+```
+
+`install.sh` is idempotent, never overwrites existing `.env` secrets, and
+generates `SESSION_SECRET`/DB passwords locally on the VPS (no secrets in
+this repo). Set `DOMAIN=` (e.g. a DuckDNS subdomain) and `AGENT_PASSWORD=`
+for non-interactive install. `--full` on <6GiB RAM is refused unless
+`FORCE_FULL=1`. Stack reference: `docs/CLOUD_STACK.md`, `docs/VPS_DOMAIN.md`;
+backups: `scripts/backup.sh` / `scripts/restore.sh`.
+
+### Compose profiles (`docker-compose.yml`)
+| Profile | Services | Host |
+|---|---|---|
+| *(core, default)* | `w-agent`, `caddy`, `postgres`, `redis` | Altare 4GB |
+| `storage` / `full` | + `minio`, `minio-init` | 8GB |
+| `browser` / `full` | + `browser-worker` (Chromium) | 8GB |
+| `monitoring` / `full` | + `uptime-kuma` | 8GB |
+| `worker` | `chat-worker` (per-chat worker template) | as needed |
+| `gpu` | `ollama` (local abliterated models; needs a GPU host) | GPU box |
+
+`Dockerfile` builds Node 20 + Chromium + fonts (slim variant:
+`--build-arg WITH_CHROMIUM=false` for 512MB hosts — browser-lite only there).
+Render fallback: `render.yaml` (runtime: node, `npm ci --omit=dev
+--omit=optional`, health `/healthz`, auto-deploy). Render free sleeps,
+has an ephemeral disk, and cannot run Chromium/per-chat containers.
+
+### node_modules size — use `--omit=optional`
+Core install is **~231MB**. The optional `@huggingface/transformers`
+(local embeddings, lazy-loaded, env-gated) pulls onnxruntime and balloons
+`node_modules` to ~1GB, so production installs must skip it:
+`npm ci --omit=dev --omit=optional` (already set in `Dockerfile` and
+`render.yaml`). Install without `--omit=optional` only on a host where you
+actually want local embeddings. Heavy deps are lazy-loaded either way, so
+boot stays light (~70MB RSS in mock boot).
+
+## v5 features
+- **Agent core**: planner → executor (40 steps VPS / 25 Render, parallel
+  subagents + synthesis) → critic/reflection; editable plan before execute;
+  checkpoint + human-in-the-loop resume; approval gates on writes/code/
+  sends/deploys; audit log + traces; pre/post-tool hooks; skills; routines/
+  scheduler (node-cron, dry-run); quota + tool-reliability dashboard; evals.
+  Patterns: Hermes learning loop, Manus cheapest-surface-first, Claude
+  subagents/skills/hooks/MCP, Muse guard/approvals, Devin per-task
+  workspace/PR, Gemini editable-plan research, Lindy routines, LangGraph HITL.
+- **Per-chat isolation**: every chat gets its own workspace, memory, plan,
+  browser links and sandbox cwd (verified by `POST /api/isolation-test`,
+  9/9 checks). Real per-chat containers via the compose `worker` profile on VPS.
+- **Memory**: long-term notes + MiniSearch/fuse recall, scoped per chat;
+  optional local embeddings (transformers.js, partial — see size note).
+  Cloud DB persistence (Upstash/Turso/Neon/Supabase/Mongo) — see below.
+- **Catalog/router**: 166 legitimate providers (search/filter in Catalog tab,
+  one-tap add YOUR key to the AES-256-GCM vault, keyless providers
+  auto-routed). Honest count: 1,000 legitimate free uncensored API keys do
+  not exist; "1,636" is HF uncensored *models*, not keys. No mass accounts,
+  key farming, or leaked/shared keys. Research: `docs/API_CATALOG_RESEARCH.md`,
+  signup queue: `docs/RESOURCES.md`.
+- **Connectors/plugins**: connect any account + plugin system — see below.
+
+## Browser (`lib/browser.js`, `docs/BROWSER.md`)
+Real Chromium on VPS via puppeteer-core/playwright-core (system Chromium,
+`CHROMIUM_PATH`): navigate, click, fill, tabs, screenshots, downloads,
+logged-in sessions per chat, plus a built-in **ad/tracker blocker**
+(EasyList-style filter engine: domain/path/exception/third-party/resource-type/
+cosmetic rules, seed list included). Form submit / login / purchase actions
+require an approval tap. SSRF guard on URLs. On Render free (512MB, no
+Chromium) it degrades to browser-lite: fetch + readability extraction.
+Status: `GET /api/browser/status`. Tests: `node --test "browser-tests/*.test.js"`
+(7/7, no Chromium needed).
+
+## Realtime (`lib/realtime.js`, `docs/REALTIME.md`)
+Self-hosted WebSockets (`ws`, with a raw RFC6455 fallback) — no hosted
+pub/sub metering. Authenticated upgrade, channels with per-user isolation,
+presence, multi-device, history replay with `since`, heartbeat, backpressure
+(volatile drop + slow-consumer close), optional Redis adapter for
+cross-instance delivery. Browser client served at `/realtime-client.js`
+(`WRealtime`). Chat/task events stream over sockets alongside SSE.
+Tests: `node --test "realtime-tests/*.test.js"` (8/8).
+
+## Voice (`docs/VOICE.md`)
+STT order: Groq Whisper → Deepgram Nova-3 → browser SpeechRecognition.
+TTS order: Deepgram Aura-2 → Cartesia Sonic → ElevenLabs → browser
+speechSynthesis. `GET /api/voice/status`, `POST /api/voice/tts`,
+`POST /api/voice/stt`. Honest note: Pollinations audio is **not** keyless
+(key + balance required); the voice layer itself is provider-filtered —
+the LLM brain stays uncensored. Real-time voice conversation is external
+(not built).
+
+## Verify it yourself
+```bash
+node --check server.js lib/browser.js lib/realtime.js
+WAGENT_MOCK=1 AGENT_PASSWORD=test PORT=3847 node server.js
+curl localhost:3847/healthz        # version 5.0.0, catalog 166, features 110, tools 100
+curl localhost:3847/api/features   # 401 until you POST /api/login
+node --test "browser-tests/*.test.js" "realtime-tests/*.test.js"
+```
+
+## Honest limits
+- **Partial (16)**: local embeddings (optional dep), Chromium/screenshot/
+  form-submit flows (need VPS Chromium + your approval), Devin PR flow,
+  video routing + ffmpeg hooks, voice provider hooks (need keys),
+  Gmail/Drive/Calendar + Telegram/WhatsApp connectors (need your app
+  credentials), cloud-DB adapters, GPU routes (need a GPU host),
+  Docker/compose worker wiring.
+- **External / not possible here (8)**: native desktop computer-use,
+  phone/Android device control, multi-user accounts/teams, real-time voice
+  conversation, a verified free uncensored video-gen API (none found),
+  persistent disk on free tiers, a WhatsApp ban report/appeal API (none
+  exists), GPU on Altare (CPU only).
+- Free quotas are small and volatile; 27–35B abliterated models are weaker
+  agents than frontier models. Without a cloud DB or VPS volume,
+  workspace/memory vanish on restart. Scheduler/reminders fire only while
+  the process is awake (always-on = VPS). OAuth connectors need your own
+  app credentials. Nigeria eligibility is untested for several providers.
 
 ## Connect any account (Connect tab)
 GitHub (OAuth or PAT), Google Gmail/Drive/Calendar (OAuth, read tools),
@@ -71,9 +199,9 @@ packages with versions/licenses, DB status.
 
 Private, mobile-first task agent. **Uncensored/abliterated models only** in the
 default chain (filtered OpenRouter/Groq are quarantined off unless
-`ALLOW_FILTERED=1`). Browser-lite, code sandbox, file workspace, plan board,
-GitHub + Render management with approval gates. Zero npm dependencies, sleeps
-on demand on Render free (no keep-alive; protects shared free hours).
+`ALLOW_FILTERED=1`). Code sandbox, file workspace, plan board, GitHub + Render
+management with approval gates. Render free is only a sleeping fallback
+(no keep-alive; protects shared free hours) — VPS is primary.
 
 ## Get free uncensored API keys (verified 2026-12-28, official pages)
 
@@ -109,10 +237,8 @@ Never use leaked/shared keys or duplicate accounts to evade limits.
 
 ## What it does
 - **Task mode**: plan/todo board (`update_plan`), up to 25 steps, progress timeline.
-- **Browser-lite**: `browser_search` (DuckDuckGo), `browser_open`
-  (fetch + readability extraction + link list), `browser_follow`.
-  Full Chromium rejected: Render free 512MB — Playwright/sparticuz would spike
-  RAM and cold starts; no JS-rendered pages, no screenshots, no form POST.
+- **Browser**: real Chromium on VPS (`lib/browser.js`, see Browser above);
+  browser-lite fetch/readability fallback on Render free 512MB.
 - **Workspace**: file_write/read/list, zip download (ephemeral — wiped on restart).
 - **Code**: run_code JS/Python, 10s timeout, secrets stripped from env,
   approval on first run per session; shell_lite allowlist only.
@@ -124,10 +250,11 @@ Never use leaked/shared keys or duplicate accounts to evade limits.
   themes, shortcuts (Ctrl+K, Ctrl+1..5), PWA install.
 
 ## Run / deploy
-`node server.js` (Node ≥18, no install). Render: blueprint `render.yaml`,
-free web service, health `/healthz`. Cold start ~30–60s after idle.
+VPS first: `./install.sh --core` (Altare 4GB) or `--full` (8GB) — see
+Install above. Local: `npm ci --omit=dev --omit=optional && node server.js`
+(Node ≥18). Render fallback: blueprint `render.yaml`, free web service,
+health `/healthz`, cold start ~30–60s after idle, ephemeral disk.
 
 ## Limits (honest)
-Free quotas are small/volatile; 35B abliterated models are weaker agents than
-frontier; workspace/memory vanish on restart; reminders fire only while tab
-open; browser-lite can't do JS sites/logins.
+See "Honest limits" near the top. Free quotas are small/volatile; 27–35B
+abliterated models are weaker agents than frontier models.

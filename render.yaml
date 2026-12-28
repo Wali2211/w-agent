@@ -3,7 +3,7 @@ services:
     name: w-agent
     runtime: node
     plan: free
-    buildCommand: echo "no build - zero dependencies"
+    buildCommand: npm ci --omit=dev --omit=optional --no-audit --no-fund
     startCommand: node server.js
     healthCheckPath: /healthz
     autoDeploy: true

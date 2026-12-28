@@ -38,10 +38,18 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <nav><button data-tab="chat" class="on">Chat</button><button data-tab="tasks">Tasks</button>
 <button data-tab="connect">Connect</button><button data-tab="plugins">Plugins</button>
 <button data-tab="stack">Stack</button><button data-tab="files">Files</button>
-<button data-tab="providers">APIs</button><button data-tab="settings">Settings</button></nav>
+<button data-tab="providers">APIs</button><button data-tab="catalog">Catalog</button>
+<button data-tab="traces">Traces</button><button data-tab="quota">Quota</button>
+<button data-tab="eval">Eval</button><button data-tab="features">Features</button>
+<button data-tab="subagents">Subagents</button><button data-tab="settings">Settings</button></nav>
 <div id="dbBanner" class="small" style="padding:6px 12px"></div>
 <main>
-<section id="tab-chat"><div id="log"></div><div id="status" class="small"></div></section>
+<section id="tab-chat"><div class="row" style="margin-bottom:8px">
+<select id="chatSel" title="Per-chat isolated workspace"></select>
+<button id="newChat">＋ New chat</button>
+<label class="small"><input type="checkbox" id="reflect"> Critic</label>
+<label class="small"><input type="checkbox" id="planner"> Planner</label></div>
+<div id="log"></div><div id="status" class="small"></div></section>
 <section id="tab-tasks" class="hidden"><h3>Task board</h3><div id="plan"><p class="small">Give a goal in Chat — plan appears here.</p></div>
 <h3>Reminders</h3><div id="reminders" class="small">None</div>
 <h3>Goals</h3><div id="goals"></div><h3>Tracking</h3><div id="tracking"></div>
@@ -63,6 +71,29 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <p><a href="/api/files/download"><button>⬇ Download workspace zip</button></a>
 <button id="refreshFiles">Refresh</button></p></section>
 <section id="tab-providers" class="hidden"><h3>Uncensored APIs</h3><div id="provs"></div></section>
+<section id="tab-catalog" class="hidden"><h3>🔓 Provider Catalog / Router</h3>
+<p class="small" id="catalogNote"></p>
+<input id="catalogSearch" placeholder="Search provider/model/category…" style="width:100%">
+<div id="catalog"></div>
+<h3>📊 Quota / reliability dashboard</h3><div id="dashboard" class="small"></div>
+<p><button id="evalBtn">▶ Run eval harness</button></p><div id="evalOut" class="small"></div></section>
+<section id="tab-traces" class="hidden"><h3>🛰 Traces timeline</h3>
+<p><button id="refreshTraces">Refresh</button> <button id="isoBtn">▶ Isolation test</button></p>
+<div id="traces" class="small"></div><h3>Audit</h3><div id="audit" class="small"></div></section>
+<section id="tab-quota" class="hidden"><h3>📊 Quota / cost dashboard</h3>
+<p><button id="refreshQuota">Refresh</button></p><div id="quota" class="small"></div></section>
+<section id="tab-eval" class="hidden"><h3>🧪 Eval harness</h3>
+<p><button id="evalBtn2" class="primary">▶ Run eval</button>
+<button id="evalMockBtn">▶ Run mock eval (no key)</button></p>
+<div id="evalOut2" class="small"></div><h3>History</h3><div id="evalHist" class="small"></div></section>
+<section id="tab-features" class="hidden"><h3>✅ 110-feature checklist</h3>
+<input id="featSearch" placeholder="Filter features…" style="width:100%">
+<div id="features" class="small"></div></section>
+<section id="tab-subagents" class="hidden"><h3>🤖 Subagent board</h3>
+<p><button id="refreshSubs">Refresh</button></p>
+<textarea id="subTasks" rows="4" style="width:100%" placeholder="One subtask per line — run in parallel"></textarea>
+<p><button id="spawnSubs" class="primary">Spawn parallel subagents</button></p>
+<div id="subs" class="small"></div></section>
 <section id="tab-settings" class="hidden"><h3>Settings</h3>
 <label>System prompt</label><textarea id="sys" rows="6" style="width:100%"></textarea>
 <label>Temperature <span id="tempVal"></span></label><input id="temp" type="range" min="0" max="1.5" step="0.1" style="width:100%">
@@ -82,9 +113,10 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <textarea id="input" placeholder="Give W Agent a task… e.g. search web, check my repos, deploy…"></textarea>
 <button id="send" class="primary">Send</button></div>
 <div id="imgName" class="small"></div></footer></div>
+<script src="/realtime-client.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let providers=[],history=JSON.parse(localStorage.getItem('wa_hist')||'[]'),
+let providers=[],chatId=localStorage.getItem('wa_chat')||'default',history=JSON.parse(localStorage.getItem('wa_hist')||'[]'),
  settings=JSON.parse(localStorage.getItem('wa_set')||'{"temperature":0.7,"maxSteps":12,"tts":false}'),
  imageData=null,deferredInstall=null;
 if(localStorage.getItem('wa_theme')==='light')document.body.classList.add('light');
@@ -95,8 +127,8 @@ $('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();a
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function showTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
- ['chat','tasks','connect','plugins','stack','files','providers','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
- if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();}
+ ['chat','tasks','connect','plugins','stack','files','providers','catalog','traces','quota','eval','features','subagents','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+ if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();if(t==='catalog')loadCatalog();if(t==='traces')loadTraces();if(t==='quota')loadQuota();if(t==='eval')loadEvalHist();if(t==='features')loadFeatures();if(t==='subagents')loadSubs();}
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
  if(r.status===401){showLogin();throw new Error('login');}return r;}
 function showLogin(){$('login').classList.remove('hidden');$('app').classList.add('hidden');}
@@ -115,7 +147,7 @@ async function init(){const r=await fetch('/api/providers');
  providers.forEach(p=>{const o=document.createElement('option');o.value=p.id;
   o.textContent=(p.configured?'● ':'○ ')+p.name+(p.uncensored?' 🔥':'');ps.appendChild(o);});
  const first=providers.find(p=>p.configured);if(first)ps.value=first.id;
- syncModels();renderProvs();renderHistory();loadDb();}
+ syncModels();renderProvs();history=JSON.parse(localStorage.getItem('wa_hist_'+chatId)||localStorage.getItem('wa_hist')||'[]');renderHistory();loadDb();loadChats();}
 function syncModels(){const p=providers.find(x=>x.id===$('provider').value);
  $('model').innerHTML='';(p?p.models:[]).forEach(m=>{const o=document.createElement('option');
  o.value=m;o.textContent=m;$('model').appendChild(o);});}
@@ -142,7 +174,7 @@ async function loadState(){const r=await api('/api/state');const d=await r.json(
  list('tracking',d.tracking,t=>`<div class="todo">📌 ${t.title} <span class="small">${t.due||''}</span></div>`);
  list('feed',d.feed,f=>`<div class="todo">📰 ${f.title}<div class="small">${(f.body||'').slice(0,200)}</div></div>`);
  list('ideas',d.ideas,i=>`<div class="todo">💡 ${i.title}</div>`);
- list('schedules',d.schedules,j=>`<div class="todo">⏰ ${j.text} <span class="small">every ${j.everyMinutes}m (${j.kind})</span></div>`);}
+ list('schedules',d.schedules,j=>`<div class="todo">⏰ ${j.text} <span class="small">${j.cron?'cron '+j.cron:'every '+j.everyMinutes+'m'} (${j.kind})${j.dryRun?' dry-run':''}</span></div>`);}
 async function loadConnectors(){const r=await api('/api/connectors');const d=await r.json();
  $('connectors').innerHTML='';d.connectors.forEach(c=>{const div=document.createElement('div');div.className='prov';
   div.innerHTML=`<span class="dot ${c.connected?'ok':''}"></span><b>${c.name}</b>
@@ -232,7 +264,40 @@ function finishReply(d){$('status').textContent='';
  history.push({role:'assistant',content:d.reply});saveHist();
  if(settings.tts&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(d.reply.slice(0,500)));
  if(d.pendingApproval)approvalCard(d.pendingApproval);}
-function saveHist(){localStorage.setItem('wa_hist',JSON.stringify(history.slice(-60)));}
+function saveHist(){localStorage.setItem('wa_hist_'+chatId,JSON.stringify(history.slice(-60)));}
+async function loadChats(){try{const r=await api('/api/chats');const d=await r.json();
+ const sel=$('chatSel');sel.innerHTML='';
+ const ids=new Set(['default',chatId,...d.chats.map(c=>c.id)]);
+ ids.forEach(id=>{const o=document.createElement('option');o.value=id;
+  const m=d.chats.find(c=>c.id===id);o.textContent='💬 '+(m?m.title:id)+' (isolated)';sel.appendChild(o);});
+ sel.value=chatId;}catch{}}
+$('chatSel').onchange=()=>{saveHist();chatId=$('chatSel').value;localStorage.setItem('wa_chat',chatId);
+ history=JSON.parse(localStorage.getItem('wa_hist_'+chatId)||'[]');renderHistory();};
+$('newChat').onclick=async()=>{const title=prompt('Chat title');if(title===null)return;
+ const r=await api('/api/chats',{method:'POST',body:JSON.stringify({title})});const d=await r.json();
+ saveHist();chatId=d.id;localStorage.setItem('wa_chat',chatId);history=[];renderHistory();loadChats();};
+async function loadCatalog(){const r=await api('/api/catalog');const d=await r.json();
+ $('catalogNote').textContent=d.count+' catalog providers + '+d.coreProviders+' core = '+(d.count+d.coreProviders)+
+  ' legitimate providers, '+(d.modelVariants+d.coreModels)+' model variants. '+d.note;
+ const render=q=>{$('catalog').innerHTML=d.providers
+  .filter(c=>!q||JSON.stringify(c).toLowerCase().includes(q.toLowerCase()))
+  .map(c=>`<div class="prov"><span class="dot ${c.configured||c.keyless?'ok':''}"></span><b>${c.name}</b>
+   <span class="badge">${c.category}</span>${c.gpu?' <span class="badge">GPU</span>':''}
+   <div class="small">${c.free}</div><div class="small">${c.base} · ${c.models.join(', ')||'models: check site'}</div>
+   <div class="small">Env ${c.env} · risk: ${c.risk} · verified ${c.verified}</div>
+   <div class="small"><a href="${c.signup}" target="_blank" rel="noopener" style="color:var(--acc)">Get key / signup</a></div>
+   ${c.keyless?'<div class="small">Keyless/anonymous — auto in fallback chain ✓</div>':
+   `<div class="row"><input type="password" placeholder="Paste YOUR key (vault)" id="key_${c.id}" style="flex:1">
+    <button onclick="saveCatalogKey('${c.id}')">Add key</button></div>`}</div>`).join('');};
+ render($('catalogSearch').value);$('catalogSearch').oninput=e=>render(e.target.value);
+ const dr=await api('/api/dashboard');const dd=await dr.json();
+ $('dashboard').innerHTML='<pre>'+JSON.stringify(dd,null,1).slice(0,3000)+'</pre>';}
+window.saveCatalogKey=async(id)=>{const key=$('key_'+id).value.trim();if(!key)return;
+ await api('/api/catalog/key',{method:'POST',body:JSON.stringify({provider:id,key})});
+ alert('Key saved to encrypted vault');loadCatalog();init();};
+$('evalBtn').onclick=async()=>{$('evalOut').textContent='Running eval…';
+ const r=await api('/api/eval',{method:'POST',body:'{}'});const d=await r.json();
+ $('evalOut').innerHTML='<pre>'+JSON.stringify(d,null,1).slice(0,3000)+'</pre>';};
 async function send(){const text=$('input').value.trim();if(!text&&!imageData)return;
  $('input').value='';addMsg('user',text+(imageData?' 🖼':''));
  const content=imageData?[{type:'text',text:text||'Describe this image'},
@@ -241,7 +306,7 @@ async function send(){const text=$('input').value.trim();if(!text&&!imageData)re
  $('status').textContent='Thinking…';
  const bubble=addMsg('assistant','');let streamed='';
  try{const r=await api('/api/chat/stream',{method:'POST',body:JSON.stringify({
-   messages:history,provider:$('provider').value,model:$('model').value,
+   messages:history,chatId,reflect:$('reflect').checked,planner:$('planner').checked,provider:$('provider').value,model:$('model').value,
    system:settings.system,temperature:settings.temperature,maxSteps:settings.maxSteps})});
   const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
   while(true){const{done,value}=await reader.read();if(done)break;
@@ -262,7 +327,7 @@ $('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pre
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey&&e.key==='k'){e.preventDefault();$('input').focus();}
  if(e.ctrlKey&&['1','2','3','4','5'].includes(e.key))
-  showTab(['chat','tasks','connect','plugins','stack','files','providers','settings'][+e.key-1]);});
+  showTab(['chat','tasks','connect','plugins','stack','files','providers','catalog','settings'][+e.key-1]);});
 $('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR)return alert('Voice input not supported in this browser');
  const r=new SR();r.lang='en-NG';r.onresult=e=>{$('input').value+=e.results[0][0].transcript;};r.start();};
@@ -270,7 +335,7 @@ $('imgBtn').onclick=()=>$('img').click();
 $('img').onchange=()=>{const f=$('img').files[0];if(!f)return;
  const rd=new FileReader();rd.onload=()=>{imageData=rd.result;$('imgName').textContent='🖼 '+f.name+' attached';};
  rd.readAsDataURL(f);};
-async function loadFiles(){const r=await api('/api/files');const d=await r.json();
+async function loadFiles(){const r=await api('/api/files?chat='+encodeURIComponent(chatId));const d=await r.json();
  $('files').innerHTML=(d.files||[]).map(f=>`<div class="todo">📄 ${f.path} <span class="small">${f.size}B</span></div>`).join('')
   ||'<p class="small">Empty — agent file_write creates files here.</p>';}
 $('refreshFiles').onclick=loadFiles;
@@ -284,5 +349,62 @@ setInterval(async()=>{try{const r=await fetch('/api/reminders');if(!r.ok)return;
  const d=await r.json();
  $('reminders').innerHTML=d.reminders.map(x=>`<div class="todo">⏰ ${x.text} — ${new Date(x.at).toLocaleTimeString()}</div>`).join('')||'None';
  d.reminders.forEach(x=>{if(x.at<=Date.now()&&!x._fired){x._fired=1;addMsg('assistant','⏰ Reminder: '+x.text);}});}catch{}},30000);
+const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadTraces(){const r=await api('/api/traces');const d=await r.json();
+ $('traces').innerHTML=d.spans.map(x=>`<div class="todo">${x.ok?'✅':'❌'} <b>${escH(x.kind)}/${escH(x.name)}</b>
+  <span class="small">${new Date(x.at).toLocaleTimeString()} · chat ${escH(x.chatId)} · ${x.ms}ms ${escH(x.provider||'')}</span></div>`).join('')||'No traces yet — run a task.';
+ $('audit').innerHTML=d.audit.map(x=>`<div class="todo">🛡 ${escH(x.kind)} <span class="small">${escH(x.detail)}</span></div>`).join('')||'Empty';}
+$('refreshTraces').onclick=loadTraces;
+$('isoBtn').onclick=async()=>{$('traces').textContent='Running isolation test…';
+ const r=await api('/api/isolation-test',{method:'POST',body:'{}'});const d=await r.json();
+ $('traces').innerHTML='<b>'+(d.pass?'✅ PASS':'❌ FAIL')+'</b>'+d.checks.map(c=>
+  `<div class="todo">${c.pass?'✅':'❌'} ${escH(c.name)}</div>`).join('');};
+async function loadQuota(){const r=await api('/api/quota');const d=await r.json();
+ $('quota').innerHTML=`<div class="prov">Mode <b>${escH(d.mode)}</b> · RAM ${d.memoryMB}MB · uptime ${d.uptimeSec}s ·
+  calls ${d.totals.calls} · tokens≈${d.totals.tokensEst} · spans ${d.totals.spans}</div>`+
+  d.providers.filter(p=>p.configured||p.calls).map(p=>`<div class="prov"><b>${escH(p.name)}</b>
+   <span class="small">calls ${p.calls} · errors ${p.errors} · tokens≈${p.tokensEst} · cost $${p.costEstUSD} · ${escH(p.free||'')}</span></div>`).join('')+
+  '<h4>Tools</h4>'+d.tools.map(t=>`<div class="todo">🛠 ${escH(t.name)} <span class="small">${t.calls} calls · err ${(t.errorRate*100).toFixed(0)}% · avg ${t.avgMs}ms</span></div>`).join('');}
+$('refreshQuota').onclick=loadQuota;
+async function runEvalUi(mock){$('evalOut2').textContent='Running eval…';
+ const r=await api('/api/eval',{method:'POST',body:JSON.stringify({mock:!!mock})});const d=await r.json();
+ $('evalOut2').innerHTML=d.error?escH(d.error):'<b>Score '+escH(d.score)+'</b>'+
+  Object.entries(d.byProvider||{}).map(([k,v])=>`<div class="todo">${escH(k)}: ${v.pass}/${v.total} · avg ${v.avgMs}ms</div>`).join('')+
+  d.results.map(x=>`<div class="todo">${x.pass?'✅':'❌'} ${escH(x.provider)} · ${escH(x.task)} · ${x.ms}ms</div>`).join('');
+ loadEvalHist();}
+$('evalBtn2').onclick=()=>runEvalUi(false);$('evalMockBtn').onclick=()=>runEvalUi(true);
+async function loadEvalHist(){const r=await api('/api/eval/history');const d=await r.json();
+ $('evalHist').innerHTML=d.runs.map(x=>`<div class="todo">${new Date(x.at).toLocaleString()} · score ${escH(x.score)}${x.mock?' · mock':''}</div>`).join('')||'No eval runs yet.';}
+let featData=null;
+async function loadFeatures(){const r=await api('/api/features');featData=await r.json();renderFeatures('');}
+function renderFeatures(q){const d=featData;if(!d)return;
+ $('features').innerHTML=`<p><b>${d.total} features</b> · ✅ ${d.counts.done} done · 🟡 ${d.counts.partial} partial · ⬜ ${d.counts.external} external<br>
+ <span class="small">${d.patterns.map(escH).join(' · ')}</span></p>`+
+ d.features.filter(f=>!q||(f.category+' '+f.name+' '+f.status).toLowerCase().includes(q.toLowerCase()))
+ .map(f=>`<div class="todo">${f.status==='done'?'✅':f.status==='partial'?'🟡':'⬜'} ${escH(f.name)}
+  <span class="small">${escH(f.category)} · ${escH(f.status)}</span></div>`).join('');}
+$('featSearch').oninput=e=>renderFeatures(e.target.value);
+async function loadSubs(){const r=await api('/api/subagents');const d=await r.json();
+ $('subs').innerHTML=d.subagents.map(x=>`<div class="prov">${x.status==='done'?'✅':x.status==='error'?'❌':x.status==='running'?'🔄':'⏳'}
+  <b>${escH(x.label)}</b> <span class="small">${escH(x.status)} · ${escH(x.provider||'')} · ${x.ms??''}ms · chat ${escH(x.chatId)}</span>
+  <div class="small">${escH((x.reply||x.error||x.prompt||'').slice(0,300))}</div></div>`).join('')||'No subagents yet.';}
+$('refreshSubs').onclick=loadSubs;
+$('spawnSubs').onclick=async()=>{const lines=$('subTasks').value.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(!lines.length)return alert('One subtask per line');
+ $('subs').textContent='Running '+lines.length+' subagents in parallel…';
+ const r=await api('/api/subagents',{method:'POST',body:JSON.stringify({chatId,
+  tasks:lines.map((prompt,i)=>({label:'sub '+(i+1),prompt}))})});const d=await r.json();
+ if(d.error)$('subs').textContent=d.error;else{loadSubs();
+  if(d.synthesis)addMsg('assistant','Subagent synthesis:\n'+d.synthesis);}};
+let rtClient=null;
+function initRealtime(){if(rtClient||typeof WRealtime==='undefined')return;
+ try{rtClient=new WRealtime({deviceId:localStorage.getItem('wa_device')||
+   (()=>{const d=Math.random().toString(36).slice(2);localStorage.setItem('wa_device',d);return d;})()});
+  rtClient.subscribe('chat:'+chatId);
+  rtClient.on('*',(d,m)=>{if(m&&m.channel&&m.channel.startsWith('subagent:'))loadSubs();
+   if(d&&(d.type==='tool'||d.type==='plan')){$('status').textContent='Live: '+(d.tool||d.type);}});
+  rtClient.on('_open',()=>{$('dbBanner').textContent+=' · ⚡ realtime live';});
+ }catch{}}
+const _init=init;init=async()=>{await _init();initRealtime();};
 init();
 </script></body></html>

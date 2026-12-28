@@ -1,0 +1,381 @@
+# W Agent — full VPS/cloud stack. Primary: Altare 4GiB. Full: 8GB host.
+# Docs: docs/CLOUD_STACK.md (profiles, RAM table, backup, cloud fallbacks)
+#       docs/VPS_DOMAIN.md  (host/domain choice, single-port Altare note)
+#
+#   ./install.sh --core     # 4GB: w-agent + caddy + postgres + redis
+#   ./install.sh --full     # 8GB: core + minio + browser-worker + uptime-kuma
+#   ./install.sh            # auto by host RAM (>=6GiB full, else core)
+#
+# Manual equivalents:
+#   docker compose up -d --build                      # core
+#   docker compose --profile full up -d --build       # full (8GB only)
+#   docker compose --profile storage up -d            # + MinIO only
+#   docker compose --profile browser up -d            # + Chromium CDP worker
+#   docker compose --profile monitoring up -d         # + Uptime Kuma
+#   docker compose --profile worker run --rm -e CHAT_ID=abc \
+#       -v chat-abc:/data chat-worker                 # per-chat sandbox
+#   docker compose --profile gpu up -d ollama         # NVIDIA hosts only
+#
+# RAM limits (MiB, env-tunable; install.sh writes the profile into .env):
+#   service          4GB core   8GB core   8GB full
+#   w-agent             1536       3072       2048
+#   caddy                128        192        192
+#   postgres             384        768        512
+#   redis                192        384        256
+#   minio                  -          -        512   (+128 one-shot init)
+#   browser-worker         -          -       1536
+#   uptime-kuma            -          -        256
+#   TOTAL always-on     2240       4416       5312
+#   headroom (OS etc)   1856       3776       2880   (of 4096 / 8192)
+# chat-worker is on-demand (512M @4GB, 1024M @8GB) and ollama is GPU-only;
+# neither is in the always-on totals. Full on 4GB would total 4032M before
+# the OS — do not do it; add ONE extra profile at a time on 4GB instead.
+
+x-agent-build: &agent-build
+  context: .
+  args:
+    WITH_CHROMIUM: "${WITH_CHROMIUM:-true}"
+
+x-logging: &default-logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  w-agent:
+    build: *agent-build
+    image: w-agent:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      WORKSPACE_DIR: /data
+      # Heap cap below the container limit so Chromium/native code has room.
+      NODE_OPTIONS: "${NODE_OPTIONS:---max-old-space-size=1024}"
+      # --- Local stack wiring, cloud fallback by env override -------------
+      # server.js today persists via cloud REST DBs when their env is set
+      # (NEON_DATABASE_URL / TURSO_* / UPSTASH_* / SUPABASE_* /
+      # MONGODB_DATA_API_* — passed through via env_file). Local
+      # Postgres/Redis serve workers + future driver support; a raw local
+      # DATABASE_URL is reported "unsupported (needs driver)" by server.js.
+      # To point at cloud Postgres instead, set DATABASE_URL (or
+      # NEON_DATABASE_URL) in .env and it wins over the local default.
+      DATABASE_URL: "${DATABASE_URL:-postgres://wagent:${POSTGRES_PASSWORD:-wagent}@postgres:5432/wagent}"
+      REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
+      # Object storage: local MinIO (storage/full profile) by default;
+      # set S3_ENDPOINT to Cloudflare R2 / Backblaze B2 / AWS in .env to
+      # use cloud storage instead — same S3 API. Wiring only today:
+      # server.js does not consume S3_* yet (see docs/CLOUD_STACK.md).
+      S3_ENDPOINT: "${S3_ENDPOINT:-http://minio:9000}"
+      S3_BUCKET: "${S3_BUCKET:-w-agent}"
+      S3_REGION: "${S3_REGION:-us-east-1}"
+      S3_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-${MINIO_ROOT_USER:-wagent}}"
+      S3_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-${MINIO_ROOT_PASSWORD:-}}"
+      # Browser: lib/browser.js launches local Chromium, or attaches to
+      # the browser-worker over CDP when BROWSER_CDP_URL is reachable.
+      # Cloud alternative: BROWSER_WS_ENDPOINT / BROWSERBASE_API_KEY /
+      # BROWSERLESS_API_KEY in .env if no local Chromium fits.
+      CHROMIUM_PATH: /usr/bin/chromium
+      BROWSER_CDP_URL: "${BROWSER_CDP_URL:-http://browser-worker:9222}"
+    # Loopback only: public traffic goes through Caddy (80/443).
+    # Single-port hosts (Altare 1 slot/port): set AGENT_BIND=0.0.0.0 and
+    # AGENT_PORT=<allocated port> in .env, skip Caddy (see VPS_DOMAIN.md).
+    ports:
+      - "${AGENT_BIND:-127.0.0.1}:${AGENT_PORT:-3000}:3000"
+    volumes:
+      - wagent-data:/data
+    networks: [edge, backend]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: "${AGENT_MEM:-1536M}"
+          cpus: "${AGENT_CPUS:-1.25}"
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      # Real hostname => automatic Let's Encrypt HTTPS. ":80" => plain HTTP.
+      DOMAIN: "${DOMAIN:-:80}"
+      ACME_EMAIL: "${ACME_EMAIL:-}"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    # Edge only: Caddy can reach w-agent, never postgres/redis/minio.
+    # (Optional MinIO/Kuma subdomains in Caddyfile need `backend` added
+    # here first — see the comment there. Default: SSH-tunnel loopback.)
+    networks: [edge]
+    depends_on:
+      - w-agent
+    deploy:
+      resources:
+        limits:
+          memory: "${CADDY_MEM:-128M}"
+          cpus: "0.25"
+    logging: *default-logging
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wagent
+      POSTGRES_USER: wagent
+      # install.sh generates this into .env; never commit a real value.
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (run ./install.sh)}"
+    # No published port: backend network only. Debug via
+    # `docker compose exec postgres psql -U wagent`.
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wagent -d wagent"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: "${PG_MEM:-384M}"
+          cpus: "0.50"
+    logging: *default-logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "${REDIS_MAXMEMORY:-128mb}", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis-data:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: "${REDIS_MEM:-192M}"
+          cpus: "0.25"
+    logging: *default-logging
+
+  # --- MinIO object storage (S3-compatible) -------------------------------
+  minio:
+    image: minio/minio:latest
+    profiles: ["storage", "full"]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      # install.sh generates MINIO_ROOT_PASSWORD into .env. The default
+      # below is a placeholder for `docker compose config` only — never
+      # run storage/full with it (install.sh refuses to leave it unset
+      # by generating one; rotate via .env + `docker compose up -d minio`).
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-wagent}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-wagent-change-me}"
+      MINIO_BROWSER_REDIRECT_URL: "${MINIO_BROWSER_REDIRECT_URL:-}"
+    # Loopback only (API 9000 / console 9001): reach via SSH tunnel
+    # `ssh -L 9001:127.0.0.1:9001 vps` or the optional Caddy subdomain.
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: "${MINIO_MEM:-512M}"
+          cpus: "0.50"
+    logging: *default-logging
+
+  # One-shot: creates the bucket (+ versioning) then exits. Safe to re-run.
+  minio-init:
+    image: minio/mc:latest
+    profiles: ["storage", "full"]
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: "${MINIO_ROOT_USER:-wagent}"
+      MINIO_ROOT_PASSWORD: "${MINIO_ROOT_PASSWORD:-wagent-change-me}"
+      S3_BUCKET: "${S3_BUCKET:-w-agent}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb --ignore-existing "local/$$S3_BUCKET" &&
+        mc version enable "local/$$S3_BUCKET" || true
+    networks: [backend]
+    deploy:
+      resources:
+        limits:
+          memory: "128M"
+          cpus: "0.25"
+    logging: *default-logging
+
+  # --- Chromium browser worker --------------------------------------------
+  # Same agent image (Chromium + lib/); runs headless Chromium with CDP on
+  # 9222 for lib/browser.js to attach to (BROWSER_CDP_URL). CDP has NO auth:
+  # backend network + loopback publish only, never expose publicly.
+  # Needs WITH_CHROMIUM=true image (the default); slim image will fail here.
+  browser-worker:
+    build: *agent-build
+    image: w-agent:latest
+    profiles: ["browser", "full"]
+    restart: unless-stopped
+    environment:
+      HOME: /home/wagent
+      CHROMIUM_PATH: /usr/bin/chromium
+    entrypoint: ["/usr/bin/tini", "--"]
+    command:
+      - /usr/bin/chromium
+      - --headless=new
+      - --no-sandbox
+      - --disable-gpu
+      - --disable-dev-shm-usage
+      - --disable-extensions
+      - --no-first-run
+      - --remote-debugging-address=0.0.0.0
+      - --remote-debugging-port=9222
+      - --user-data-dir=/data/chrome-profile
+      - about:blank
+    ports:
+      - "127.0.0.1:${BROWSER_CDP_PORT:-9222}:9222"
+    volumes:
+      - browser-data:/data
+    networks: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    shm_size: "${BROWSER_SHM:-256m}"
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9222/json/version"]
+      interval: 20s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: "${BROWSER_MEM:-1024M}"
+          cpus: "${BROWSER_CPUS:-1.00}"
+    logging: *default-logging
+
+  # --- Monitoring ----------------------------------------------------------
+  # Uptime Kuma: add monitors for https://<DOMAIN>/healthz,
+  # http://w-agent:3000/healthz, http://minio:9000/minio/health/live,
+  # http://browser-worker:9222/json/version, TCP postgres:5432, redis:6379.
+  # First visit (loopback/SSH tunnel) creates the admin account.
+  uptime-kuma:
+    image: louislam/uptime-kuma:1
+    profiles: ["monitoring", "full"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${KUMA_PORT:-3001}:3001"
+    volumes:
+      - kuma-data:/app/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: "${KUMA_MEM:-256M}"
+          cpus: "0.25"
+    logging: *default-logging
+
+  # Per-chat isolated worker: one container + one volume per chat id.
+  #   docker compose --profile worker run --rm -e CHAT_ID=abc -v chat-abc:/data chat-worker
+  # No network, read-only rootfs, all caps dropped: code/file sandbox.
+  # (Scheduler/cron runs inside w-agent via node-cron; workers are on-demand,
+  # so this is deliberately NOT part of the `full` always-on profile.)
+  chat-worker:
+    build: *agent-build
+    image: w-agent:latest
+    profiles: ["worker"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      WORKSPACE_DIR: /data
+      CHAT_ID: "${CHAT_ID:-default}"
+      CHROMIUM_PATH: /usr/bin/chromium
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          memory: "${WORKER_MEM:-512M}"
+          cpus: "0.50"
+    logging: *default-logging
+
+  # Optional local GPU brain (needs NVIDIA container toolkit; not on free
+  # VPS, and deliberately NOT in `full`: a CPU model would eat the RAM
+  # headroom. On an 8GB CPU-only box, stop browser-worker first.)
+  ollama:
+    image: ollama/ollama
+    profiles: ["gpu"]
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    deploy:
+      resources:
+        limits:
+          memory: "${OLLAMA_MEM:-2048M}"
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    logging: *default-logging
+
+networks:
+  edge:      # caddy <-> w-agent only
+  backend:   # w-agent <-> postgres/redis/minio/browser/kuma; nothing public
+
+volumes:
+  wagent-data:
+  postgres-data:
+  redis-data:
+  caddy-data:
+  caddy-config:
+  minio-data:
+  browser-data:
+  kuma-data:
+  ollama-data:

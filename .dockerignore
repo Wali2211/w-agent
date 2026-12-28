@@ -1,0 +1,31 @@
+# Build context hygiene: image needs server.js, catalog.json, lib/,
+# public/, docs/, package*.json — nothing else.
+.git
+.gitignore
+node_modules
+.env
+.env.*
+!.env.example
+*.zip
+*.log
+*.tar.gz
+*.bak
+npm-debug.log*
+data/
+workspace/
+backups/
+browser-tests/
+realtime-tests/
+coverage/
+.cache/
+chrome-profile/
+.DS_Store
+install.sh
+docker-compose.yml
+Caddyfile
+Dockerfile
+Dockerfile.full
+scripts/
+README.md
+SECURITY.md
+render.yaml

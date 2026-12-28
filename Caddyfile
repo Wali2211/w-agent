@@ -1,0 +1,58 @@
+# W Agent reverse proxy. DOMAIN is set in .env by install.sh.
+#   DOMAIN=w-agent.duckdns.org   -> automatic Let's Encrypt HTTPS
+#   DOMAIN=:80                   -> plain HTTP (no domain yet / local test)
+# Optional: uncomment the email line (set ACME_EMAIL in .env) so Let's
+# Encrypt can warn before a cert problem. Caddy works without it.
+# {
+# 	email {$ACME_EMAIL}
+# }
+
+{$DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 100MB
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# Ignored by browsers over plain HTTP; active once DOMAIN is HTTPS.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy w-agent:3000 {
+		# Agent streams (SSE / long LLM calls): do not buffer or time out early.
+		flush_interval -1
+		transport http {
+			read_timeout 600s
+			write_timeout 600s
+		}
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
+# --- Optional: MinIO console + Uptime Kuma subdomains (full profile) -----
+# Default is loopback-only + SSH tunnel (safer; see docs/CLOUD_STACK.md):
+#   ssh -L 9001:127.0.0.1:9001 -L 3001:127.0.0.1:3001 <vps>
+# To serve them publicly instead:
+#   1. Add DNS A records: minio.<domain> and status.<domain> -> VPS IP.
+#   2. In docker-compose.yml add `backend` to caddy's networks (Caddy is
+#      edge-only by default and cannot resolve minio/uptime-kuma).
+#   3. Uncomment below, set real hostnames, `docker compose up -d caddy`.
+#      MinIO console/API behind a public name MUST keep its strong
+#      generated password; consider Caddy basic_auth in front of Kuma.
+# minio.example.com {
+# 	reverse_proxy minio:9001
+# }
+# s3.example.com {
+# 	request_body {
+# 		max_size 5GB
+# 	}
+# 	reverse_proxy minio:9000
+# }
+# status.example.com {
+# 	reverse_proxy uptime-kuma:3001
+# }
