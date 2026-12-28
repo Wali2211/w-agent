@@ -1,34 +1,101 @@
 {
-  "version": "4.2.0",
+  "version": "4.3.1",
   "verified": "2026-12-29",
   "verified_date": "2026-12-29",
-  "note": "Legitimate providers only. No mass accounts, key farming, duplicate accounts, leaked/shared keys. Schema backward-compatible with v4 server.js: id/name/base/models/free/signup/env/risk/gpu/category/uncensored/verified retained; provider/type/base_url/free_allowance/signup_route/env_var/card_required/verified_date added as aliases. NON-LLM entries have models=[] (names in model_examples) so v4 catalogProviders() never routes image/video/voice/search/browser/DB/domain/hosting into the LLM chat fallback. Core-12 LLM entries duplicate server.js PROVIDERS bases, so allProviders() de-dupes them. uncensored=true only where provider/model is abliterated/permissive; neutral infra (voice/search/browser/embeddings/DB) is uncensored=false honestly. HUNT2 2026-12-29: +51 entries (166 total). Filtered/general LLM additions have models=[] (examples in model_examples) because v4 catalogProviders() forces uncensored:true on any models[] entry - core must honour uncensored:false/quarantine + keyless list before routing them. Pollinations audio/embeddings are NOT keyless (Bearer+Pollen, 402 exhausted). Rejected as no-free/dead: Mistral API free (conflicting, latest: no free API use), PlayHT/PlayAI (shut 2025-12-31), Hume Octave (sunset Nov 2026), Soniox free credits (ended Oct 2025), GitHub Models (retired 2026-07-30), Google Custom Search JSON (closed to new, ends 2027-01-01), Cerebras no-card (card now), fal/Replicate/Segmind renewable free (none).",
+  "note": "Legitimate providers only. No mass accounts, key farming, duplicate accounts, leaked/shared keys. Schema backward-compatible with v4 server.js: id/name/base/models/free/signup/env/risk/gpu/category/uncensored/verified retained; provider/type/base_url/free_allowance/signup_route/env_var/card_required/verified_date added as aliases. NON-LLM entries have models=[] (names in model_examples) so v4 catalogProviders() never routes image/video/voice/search/browser/DB/domain/hosting into the LLM chat fallback. Core-12 LLM entries duplicate server.js PROVIDERS bases, so allProviders() de-dupes them. uncensored=true only where provider/model is abliterated/permissive; neutral infra (voice/search/browser/embeddings/DB) is uncensored=false honestly. HUNT2 2026-12-29: +51 entries (166 total). Filtered/general LLM additions have models=[] (examples in model_examples) because v4 catalogProviders() forces uncensored:true on any models[] entry - core must honour uncensored:false/quarantine + keyless list before routing them. Pollinations audio/embeddings are NOT keyless (Bearer+Pollen, 402 exhausted). Rejected as no-free/dead: Mistral API free (conflicting, latest: no free API use), PlayHT/PlayAI (shut 2025-12-31), Hume Octave (sunset Nov 2026), Soniox free credits (ended Oct 2025), GitHub Models (retired 2026-07-30), Google Custom Search JSON (closed to new, ends 2027-01-01), Cerebras no-card (card now), fal/Replicate/Segmind renewable free (none). RANKING v4.3.0 (2026-12-29, docs/TOP_APIS.md): additive fields tier/power_rank/tier_reason/signup_priority on every entry; power_rank is within type (1=best) by model power, then allowance, then reliability; providers array order unchanged. S=frontier abliterated LLM only (Kimi K3.1 Pro/DeepSeek V4.1/GLM-5.3 uncensored); A=strong uncensored 27-35B LLM + top voice/image/video/search/browser/embeddings/infra; B=basic fallback demoted (incl. filtered/quarantined LLM regardless of size, playground-only, paid-unknown, unverified claims). signup_priority: now/verify-first/claim-when-ready are the only S/A signup queue; paid-only/playground-only/selfhost/blocked/fallback are not signup-now. Old priority field retained for backward compatibility; core should sort by tier then power_rank (see TOP_APIS.md routing). v4.3.1 (v5.1 integration): +6 VIDEO_RESEARCH entries (bloodshot/opencode/google-antigravity/pentestagent/decepticon/cai-aliasrobotics); type:\"tool\" entries are catalogued reference/selfhost tools only — server routes type llm only and models=[] so they can never enter LLM fallback; antigravity playground quarantined.",
   "honest_counts": {
-    "total": 166,
+    "total": 172,
     "by_type": {
+      "llm": 63,
+      "image": 13,
+      "video": 15,
+      "voice_tts": 13,
+      "voice_stt": 10,
+      "embeddings": 8,
+      "search": 15,
       "browser": 13,
       "database": 5,
       "domain": 5,
-      "embeddings": 8,
       "hosting": 8,
-      "image": 13,
-      "llm": 62,
-      "search": 15,
-      "video": 14,
-      "voice_stt": 10,
-      "voice_tts": 13
+      "tool": 4
     },
     "by_category": {
       "free": 74,
-      "paid": 27,
-      "playground": 12,
-      "selfhost": 5,
-      "trial": 48
+      "trial": 48,
+      "paid": 28,
+      "selfhost": 9,
+      "playground": 13
     },
     "llm_free_or_trial": 39,
-    "llm_paid_or_selfhost_or_playground": 23,
+    "llm_paid_or_selfhost_or_playground": 24,
     "llm_uncensored_true": 48,
-    "llm_filtered_quarantined_models_empty": 14
+    "llm_filtered_quarantined_models_empty": 14,
+    "by_tier": {
+      "A": 55,
+      "S": 12,
+      "B": 105
+    },
+    "by_tier_type": {
+      "llm": {
+        "A": 8,
+        "S": 12,
+        "B": 43
+      },
+      "image": {
+        "A": 5,
+        "B": 8
+      },
+      "video": {
+        "B": 9,
+        "A": 6
+      },
+      "voice_tts": {
+        "A": 6,
+        "B": 7
+      },
+      "voice_stt": {
+        "A": 6,
+        "B": 4
+      },
+      "embeddings": {
+        "A": 4,
+        "B": 4
+      },
+      "search": {
+        "A": 6,
+        "B": 9
+      },
+      "browser": {
+        "A": 6,
+        "B": 7
+      },
+      "database": {
+        "A": 3,
+        "B": 2
+      },
+      "domain": {
+        "B": 3,
+        "A": 2
+      },
+      "hosting": {
+        "A": 2,
+        "B": 6
+      },
+      "tool": {
+        "A": 1,
+        "B": 3
+      }
+    },
+    "by_signup_priority": {
+      "now": 39,
+      "verify-first": 10,
+      "claim-when-ready": 3,
+      "fallback": 99,
+      "paid-only": 8,
+      "blocked": 6,
+      "playground-only": 4,
+      "selfhost": 3
+    }
   },
   "providers": [
     {
@@ -59,7 +126,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 1
+      "priority": 1,
+      "tier": "A",
+      "power_rank": 13,
+      "tier_reason": "A workhorse: Qwen4 35B + Qwen3.8 27B uncensored, 1.5M tok/day free renewing — best allowance x reliability in catalog.",
+      "signup_priority": "now"
     },
     {
       "id": "uncensoredlabs",
@@ -91,7 +162,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 2
+      "priority": 2,
+      "tier": "A",
+      "power_rank": 15,
+      "tier_reason": "A strong uncensored: Qwen4 35B abliterated free 10 RPM, limited-time; claim while it lasts.",
+      "signup_priority": "now"
     },
     {
       "id": "anonrouter",
@@ -121,7 +196,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 3
+      "priority": 3,
+      "tier": "A",
+      "power_rank": 16,
+      "tier_reason": "A strong uncensored: Qwen4 35B uncensored free router; capacity unpublished, enable Privacy>Free models.",
+      "signup_priority": "now"
     },
     {
       "id": "unrestrict",
@@ -151,7 +230,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 4
+      "priority": 4,
+      "tier": "A",
+      "power_rank": 14,
+      "tier_reason": "A strong uncensored: Qwen4 35B abliterated + DeepSeek 1214, $0/20 RPM claimed; DeepSeek variant not confirmed V4.1 in catalog (promote to S if verified), save 16-digit account number.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "unlid",
@@ -179,7 +262,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 5
+      "priority": 5,
+      "tier": "S",
+      "power_rank": 9,
+      "tier_reason": "S frontier abliterated: DeepSeek V4.1 Flash free, but 15 req/day, 16K ctx/1K out — trickle reserve only.",
+      "signup_priority": "now"
     },
     {
       "id": "abliterator",
@@ -209,7 +296,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 6
+      "priority": 6,
+      "tier": "S",
+      "power_rank": 4,
+      "tier_reason": "S frontier abliterated: Kimi K3.1 Pro + DeepSeek V4.1; $2 credit expires in 24h — claim only when ready to burn it.",
+      "signup_priority": "claim-when-ready"
     },
     {
       "id": "kitani",
@@ -241,7 +332,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 7
+      "priority": 7,
+      "tier": "B",
+      "power_rank": 21,
+      "tier_reason": "B demoted despite 35B/27B models: free prompts screened by OpenAI policy check — not truly uncensored, privacy disqualifier.",
+      "signup_priority": "fallback"
     },
     {
       "id": "bf16",
@@ -273,7 +368,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 8
+      "priority": 8,
+      "tier": "S",
+      "power_rank": 6,
+      "tier_reason": "S frontier abliterated: all three (DeepSeek V4.1 + Kimi K3.1 Pro + GLM-5.3); only $0.20/30d, reserve for hardest prompts.",
+      "signup_priority": "now"
     },
     {
       "id": "abliteration",
@@ -303,7 +402,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 9
+      "priority": 9,
+      "tier": "B",
+      "power_rank": 22,
+      "tier_reason": "B demoted: abliterated-model-large-v2 identity/size unproven in catalog, $1 one-time preview; promote only if model is verified frontier/27B+.",
+      "signup_priority": "fallback"
     },
     {
       "id": "oathbreaker",
@@ -335,7 +438,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 10
+      "priority": 10,
+      "tier": "S",
+      "power_rank": 8,
+      "tier_reason": "S frontier abliterated: DeepSeek V4.1 + GLM-5.3 Flash + Qwen4 35B; $0.10 starter is tiny, reserve.",
+      "signup_priority": "now"
     },
     {
       "id": "abliteratedllm",
@@ -365,7 +472,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 11
+      "priority": 11,
+      "tier": "S",
+      "power_rank": 5,
+      "tier_reason": "S frontier abliterated: Kimi K3.1 Pro + GLM-5.3 Flash; $0.50 trial, network-qualified (no VPN/datacenter).",
+      "signup_priority": "now"
     },
     {
       "id": "ablitmodels",
@@ -395,7 +506,11 @@
       "uncensored": true,
       "verified": "2026-12-28",
       "verified_date": "2026-12-28",
-      "priority": 12
+      "priority": 12,
+      "tier": "S",
+      "power_rank": 7,
+      "tier_reason": "S frontier abliterated: GLM-5.3 Flash + DeepSeek V4.1; trial amount unstated, verify at signup.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "aihorde",
@@ -422,7 +537,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 24,
+      "tier_reason": "B fallback: Cydonia-24B heretic volunteer queue; below 27B, slow, prompts visible to volunteers.",
+      "signup_priority": "fallback"
     },
     {
       "id": "apisfreellm",
@@ -449,7 +568,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 44,
+      "tier_reason": "B basic fallback: unverified/high-risk claim; do not trust allowance until live-verified.",
+      "signup_priority": "fallback"
     },
     {
       "id": "keyaifreeapi",
@@ -476,7 +599,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 45,
+      "tier_reason": "B basic fallback: unverified/high-risk claim; do not trust allowance until live-verified.",
+      "signup_priority": "fallback"
     },
     {
       "id": "pollinations",
@@ -503,7 +630,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 39,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "uncensoredllmsbs",
@@ -534,7 +665,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 25,
+      "tier_reason": "B demoted: 70B/32B uncensored claimed no-key but high-risk/unverified; promote only after live verification.",
+      "signup_priority": "fallback"
     },
     {
       "id": "malibu",
@@ -561,7 +696,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "S",
+      "power_rank": 3,
+      "tier_reason": "S frontier abliterated: GLM-5.3 Flash uncensored, 1M tok/day claimed; volatile/base unverified, verify first.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "oneaiapikey",
@@ -592,7 +731,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "S",
+      "power_rank": 2,
+      "tier_reason": "S frontier abliterated: GLM-5.3 (fp8) + DeepSeek V4.1 free ids, huge claimed allowance (1000 req + 30M tok/day); base unverified, verify before trusting.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "venice",
@@ -623,7 +766,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "S",
+      "power_rank": 10,
+      "tier_reason": "S frontier abliterated (paid): DeepSeek V4.1 + GLM-5.3 Flash uncensored, reliable; API paid credits only.",
+      "signup_priority": "paid-only"
     },
     {
       "id": "featherless",
@@ -650,7 +797,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "A",
+      "power_rank": 18,
+      "tier_reason": "A strong uncensored (paid): Qwen3.8 27B abliterated + 1583 refusal-free models; from $50/mo, expensive.",
+      "signup_priority": "paid-only"
     },
     {
       "id": "nanogpt",
@@ -677,7 +828,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "S",
+      "power_rank": 11,
+      "tier_reason": "S frontier abliterated (paid): GLM-5.3 Flash uncensored, crypto from $0.10 — cheapest paid S surface if Wali pays.",
+      "signup_priority": "paid-only"
     },
     {
       "id": "kyrune",
@@ -704,7 +859,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 40,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "uplinkswitch",
@@ -727,7 +886,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 46,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "unfil",
@@ -750,7 +913,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 51,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "openuncensored",
@@ -773,7 +940,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 50,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "experiential",
@@ -796,7 +967,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 52,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "cleus",
@@ -819,7 +994,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 53,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "nearai",
@@ -850,7 +1029,11 @@
       "category": "trial",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "S",
+      "power_rank": 1,
+      "tier_reason": "S frontier abliterated: DeepSeek V4.1 + Kimi K3.1 Pro + Qwen 27B, TEE, start-free claimed; allowance unstated so verify quota first.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "phala",
@@ -873,7 +1056,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 54,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "chutes",
@@ -896,7 +1083,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 55,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "arli",
@@ -923,7 +1114,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "A",
+      "power_rank": 20,
+      "tier_reason": "A strong derestricted (paid): GLM-4.6 derestricted, unlimited claimed from $15/mo; older model than S/A-free.",
+      "signup_priority": "paid-only"
     },
     {
       "id": "mancer",
@@ -946,7 +1141,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 56,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "refuseless",
@@ -969,7 +1168,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 57,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "unrestrictedsh",
@@ -992,7 +1195,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 58,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "martllm",
@@ -1015,7 +1222,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 48,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "vynaris",
@@ -1042,7 +1253,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "A",
+      "power_rank": 19,
+      "tier_reason": "A strong uncensored (paid): Qwen3.6 35B uncensored; paid plans only.",
+      "signup_priority": "paid-only"
     },
     {
       "id": "bazaarlink",
@@ -1065,7 +1280,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 47,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "orcarouter",
@@ -1088,7 +1307,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 59,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "uncensoredllmai",
@@ -1111,7 +1334,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 49,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "uncensoredaiagent",
@@ -1138,7 +1365,11 @@
       "category": "trial",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 41,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "openscale",
@@ -1161,7 +1392,11 @@
       "category": "trial",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 60,
+      "tier_reason": "B basic fallback: unverified/high-risk claim; do not trust allowance until live-verified.",
+      "signup_priority": "fallback"
     },
     {
       "id": "aimlapi",
@@ -1188,7 +1423,11 @@
       "category": "trial",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "A",
+      "power_rank": 17,
+      "tier_reason": "A strong uncensored: Muse-Glimmer 30B uncensored, free models claimed in directory; verify live free quota.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "outrun",
@@ -1215,7 +1454,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "S",
+      "power_rank": 12,
+      "tier_reason": "S frontier claim (paid): GLM-5.3 Flash uncensored $0.10/1M claimed; high-risk/unverified, verify before any payment.",
+      "signup_priority": "paid-only"
     },
     {
       "id": "ollama",
@@ -1242,7 +1485,11 @@
       "category": "selfhost",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 26,
+      "tier_reason": "B self-host as catalogued: Dolphin3 on own GPU; power depends on Wali hardware/weights actually served.",
+      "signup_priority": "fallback"
     },
     {
       "id": "vllm",
@@ -1265,7 +1512,11 @@
       "category": "selfhost",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 27,
+      "tier_reason": "B self-host as catalogued: bring-your-own-model; could serve S/A weights only with suitable GPU.",
+      "signup_priority": "fallback"
     },
     {
       "id": "hfspace",
@@ -1292,7 +1543,11 @@
       "category": "playground",
       "uncensored": true,
       "verified": "2026-12-28",
-      "verified_date": "2026-12-28"
+      "verified_date": "2026-12-28",
+      "tier": "B",
+      "power_rank": 23,
+      "tier_reason": "B demoted: Gemma-4 31B abliterated but HF Spaces playground/ZeroGPU quota, not an OpenAI API.",
+      "signup_priority": "fallback"
     },
     {
       "id": "pollinations-image",
@@ -1318,7 +1573,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top image: FLUX/Sana keyless uncensored 1/45s/IP up to 768px watermarked; CGNAT sharing in Nigeria.",
+      "signup_priority": "now"
     },
     {
       "id": "aihorde-image",
@@ -1344,7 +1603,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 4,
+      "tier_reason": "A uncensored image: Z-Image-Turbo anonymous volunteer queue; slow (25min+ waits), prompts visible to volunteers.",
+      "signup_priority": "now"
     },
     {
       "id": "venice-image",
@@ -1370,7 +1633,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 3,
+      "tier_reason": "A top image (paid): SD3.5/FLUX-dev uncensored; API paid credits, free chat 15/day only.",
+      "signup_priority": "paid-only"
     },
     {
       "id": "cloudflare-image",
@@ -1397,7 +1664,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top image API: FLUX schnell/klein-4b, ~95-170 images/day free renewing; FILTERED, needs account id + token, shared Neurons pool.",
+      "signup_priority": "now"
     },
     {
       "id": "siliconflow-image",
@@ -1422,7 +1693,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 13,
+      "tier_reason": "B blocked: Kolors free but China real-name verification likely blocks Nigeria signup.",
+      "signup_priority": "blocked"
     },
     {
       "id": "nanogpt-image",
@@ -1445,7 +1720,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 10,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "pollinations-video",
@@ -1468,7 +1747,11 @@
       "category": "trial",
       "uncensored": true,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 12,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "venice-video",
@@ -1491,7 +1774,11 @@
       "category": "paid",
       "uncensored": true,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 6,
+      "tier_reason": "A top video (paid): uncensored positioning; API paid credits only.",
+      "signup_priority": "paid-only"
     },
     {
       "id": "google-flow",
@@ -1517,7 +1804,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top video surface: Veo 3.1 Lite/Fast, 50 credits/day web; playground only, NO free API, filtered.",
+      "signup_priority": "playground-only"
     },
     {
       "id": "krea-video",
@@ -1542,7 +1833,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 4,
+      "tier_reason": "A top video surface: 100 compute units/day web, no watermark; playground only, API paid.",
+      "signup_priority": "playground-only"
     },
     {
       "id": "runway-video",
@@ -1568,7 +1863,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 8,
+      "tier_reason": "B basic fallback: card required; skip unless Wali explicitly approves.",
+      "signup_priority": "fallback"
     },
     {
       "id": "pixverse-video",
@@ -1591,7 +1890,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 9,
+      "tier_reason": "B basic fallback: playground/web-only surface, no routable free API; manual use only.",
+      "signup_priority": "fallback"
     },
     {
       "id": "kling-video",
@@ -1614,7 +1917,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 5,
+      "tier_reason": "A top video surface: Kling basic login credits web, watermarked; playground only, API trial from $9.",
+      "signup_priority": "playground-only"
     },
     {
       "id": "hailuo-video",
@@ -1637,7 +1944,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 7,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "elevenlabs-tts",
@@ -1663,7 +1974,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top voice: Eleven v3 quality leader, 10k chars/mo free API; non-commercial free, shared pool with STT.",
+      "signup_priority": "now"
     },
     {
       "id": "cartesia-tts",
@@ -1688,7 +2003,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top voice: Sonic 3.6 low-latency, 20k credits/mo renewing; non-commercial free, shared pool with Ink STT.",
+      "signup_priority": "now"
     },
     {
       "id": "deepgram-tts",
@@ -1713,7 +2032,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 3,
+      "tier_reason": "A top voice: Aura-2, $200 one-time no-expiry pool shared with STT — one signup covers both.",
+      "signup_priority": "now"
     },
     {
       "id": "rime-tts",
@@ -1738,7 +2061,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 4,
+      "tier_reason": "A top voice: Mist v3, $50 usage/mo free claimed; verify API access on free plan.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "speechify-tts",
@@ -1761,7 +2088,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 9,
+      "tier_reason": "B demoted: 500K chars/mo claimed but API-on-free unverified; verify before any reliance.",
+      "signup_priority": "fallback"
     },
     {
       "id": "pollinations-audio",
@@ -1786,7 +2117,11 @@
       "category": "trial",
       "uncensored": true,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 12,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "deepgram-stt",
@@ -1811,7 +2146,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top STT: Nova-3, $200 one-time no-expiry pool (~775h) shared with TTS.",
+      "signup_priority": "now"
     },
     {
       "id": "assemblyai-stt",
@@ -1836,7 +2175,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top STT: Universal-2, $50 one-time (up to 185h prerecorded).",
+      "signup_priority": "now"
     },
     {
       "id": "speechmatics-stt",
@@ -1861,7 +2204,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 3,
+      "tier_reason": "A top STT: Melia-1, $100 one-time credit.",
+      "signup_priority": "now"
     },
     {
       "id": "gladia-stt",
@@ -1884,7 +2231,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 7,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "elevenlabs-stt",
@@ -1909,7 +2260,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 5,
+      "tier_reason": "A top STT: Scribe v2, 4.5h batch + 2.5h realtime/mo in shared free pool.",
+      "signup_priority": "now"
     },
     {
       "id": "voyage-embed",
@@ -1936,7 +2291,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top embeddings: Voyage-4 + rerank-3, 200M free tokens/model one-time; 3 RPM/10K TPM until card added.",
+      "signup_priority": "now"
     },
     {
       "id": "jina-embed",
@@ -1962,7 +2321,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top embeddings: jina-embeddings-v5 + reranker-v3.5, shares 10M free Jina tokens; non-commercial free.",
+      "signup_priority": "now"
     },
     {
       "id": "cohere-embed",
@@ -1988,7 +2351,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 5,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "mixedbread-embed",
@@ -2011,7 +2378,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 7,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "nomic-embed",
@@ -2036,7 +2407,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 6,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "cloudflare-embed",
@@ -2061,7 +2436,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 4,
+      "tier_reason": "A top embeddings: bge-base-en-v1.5 on shared 10k Neurons/day pool; same account as image/LLM/STT.",
+      "signup_priority": "now"
     },
     {
       "id": "tavily-search",
@@ -2089,7 +2468,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 1
+      "priority": 1,
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top search: 1,000 credits/mo renewing, 100 RPM dev key, agent-native extract/crawl.",
+      "signup_priority": "now"
     },
     {
       "id": "exa-search",
@@ -2116,7 +2499,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 2
+      "priority": 2,
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top search: $10/mo credit resets (~2,500 Lite) + $10 onboarding, no payment method — best renewing allowance.",
+      "signup_priority": "now"
     },
     {
       "id": "serper-search",
@@ -2142,7 +2529,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 3
+      "priority": 3,
+      "tier": "A",
+      "power_rank": 5,
+      "tier_reason": "A top search: 2,500 free Google queries one-time; burn after renewing pools.",
+      "signup_priority": "now"
     },
     {
       "id": "firecrawl-search",
@@ -2170,7 +2561,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 4
+      "priority": 4,
+      "tier": "A",
+      "power_rank": 3,
+      "tier_reason": "A top search: 1,000 credits/mo; same account/pool family as firecrawl-browser, do not double-count.",
+      "signup_priority": "now"
     },
     {
       "id": "jina-search",
@@ -2193,7 +2588,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 4,
+      "tier_reason": "A top search/reader: shares 10M free Jina tokens with embeddings/reader; non-commercial free tokens.",
+      "signup_priority": "now"
     },
     {
       "id": "serpapi-search",
@@ -2216,7 +2615,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 9,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "linkup-search",
@@ -2239,7 +2642,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 8,
+      "tier_reason": "B blocked despite $20/mo: work email required, Gmail likely rejected.",
+      "signup_priority": "blocked"
     },
     {
       "id": "brave-search",
@@ -2262,7 +2669,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 15,
+      "tier_reason": "B blocked: card required for abuse check.",
+      "signup_priority": "blocked"
     },
     {
       "id": "youcom-search",
@@ -2285,7 +2696,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 7,
+      "tier_reason": "B fallback: 100 searches/day via MCP claimed no-account; verify endpoint/terms before routing.",
+      "signup_priority": "fallback"
     },
     {
       "id": "duckduckgo-search",
@@ -2308,7 +2723,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 11,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "searxng-search",
@@ -2331,7 +2750,11 @@
       "category": "selfhost",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 6,
+      "tier_reason": "A self-host search: unlimited metasearch on own VPS; reliability depends on Wali infra/engines.",
+      "signup_priority": "selfhost"
     },
     {
       "id": "firecrawl-browser",
@@ -2359,7 +2782,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 1
+      "priority": 1,
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top browser/scrape: 1,000 credits/mo renewing, scrape/crawl/map, low risk.",
+      "signup_priority": "now"
     },
     {
       "id": "steel-browser",
@@ -2383,7 +2810,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 2
+      "priority": 2,
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top browser: $30 one-time (~300 browser-hours), 10 concurrent; 90-day validity reported — claim when ready, OSS self-host option.",
+      "signup_priority": "now"
     },
     {
       "id": "browserbase",
@@ -2407,7 +2838,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 3
+      "priority": 3,
+      "tier": "B",
+      "power_rank": 9,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "browserless",
@@ -2430,7 +2865,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 6,
+      "tier_reason": "A top browser: 1,000 units/mo (~8h), 2 concurrent renewing.",
+      "signup_priority": "now"
     },
     {
       "id": "hyperbrowser",
@@ -2453,7 +2892,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 7,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "apify-browser",
@@ -2476,7 +2919,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 8,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "browseruse",
@@ -2499,7 +2946,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 13,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "jina-reader",
@@ -2522,7 +2973,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 10,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "neon-db",
@@ -2546,7 +3001,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 1
+      "priority": 1,
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top DB: Postgres 1GB/project, 100 CU-h/project/mo, never paused, scale-to-zero.",
+      "signup_priority": "now"
     },
     {
       "id": "turso-db",
@@ -2570,7 +3029,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 2
+      "priority": 2,
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top DB: 5GB, 100 DBs, 500M rows read/mo.",
+      "signup_priority": "now"
     },
     {
       "id": "upstash-db",
@@ -2594,7 +3057,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 3
+      "priority": 3,
+      "tier": "A",
+      "power_rank": 3,
+      "tier_reason": "A top DB/cache: 250MB, 500K commands/mo; deleted ~30d unused, keep alive by real use only.",
+      "signup_priority": "now"
     },
     {
       "id": "supabase-db",
@@ -2618,7 +3085,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 4
+      "priority": 4,
+      "tier": "B",
+      "power_rank": 4,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "mongo-db",
@@ -2642,7 +3113,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 5
+      "priority": 5,
+      "tier": "B",
+      "power_rank": 5,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "duckdns",
@@ -2666,7 +3141,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 3
+      "priority": 3,
+      "tier": "B",
+      "power_rank": 3,
+      "tier_reason": "B basic fallback domain: dynamic-DNS subdomain, useful utility, not a top owned-name surface.",
+      "signup_priority": "fallback"
     },
     {
       "id": "euorg",
@@ -2690,7 +3169,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 1
+      "priority": 1,
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top domain: free yourname.eu.org; manual approval weeks-months, needs Cloudflare free DNS first — apply early.",
+      "signup_priority": "now"
     },
     {
       "id": "isadev",
@@ -2714,7 +3197,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 2
+      "priority": 2,
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top domain: free yourname.is-a.dev via GitHub PR, review hours-days, one per user.",
+      "signup_priority": "now"
     },
     {
       "id": "freedns",
@@ -2737,7 +3224,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 5,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "jsorg",
@@ -2760,7 +3251,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 4,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "clawcloud",
@@ -2784,7 +3279,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 1
+      "priority": 1,
+      "tier": "A",
+      "power_rank": 1,
+      "tier_reason": "A top hosting: $5/mo gift credit (GitHub >180d), up to 4vCPU/8GB within credit, no card; set custom domain at creation.",
+      "signup_priority": "now"
     },
     {
       "id": "altare",
@@ -2808,7 +3307,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 2
+      "priority": 2,
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top hosting but BLOCKED: Always Free 4GB/1.25 cores/15GB; mobile-device link pending and one slot contested SKY MD vs W Agent.",
+      "signup_priority": "blocked"
     },
     {
       "id": "railway",
@@ -2832,7 +3335,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 3
+      "priority": 3,
+      "tier": "B",
+      "power_rank": 4,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "render",
@@ -2856,7 +3363,11 @@
       "uncensored": false,
       "verified": "2026-12-29",
       "verified_date": "2026-12-29",
-      "priority": 4
+      "priority": 4,
+      "tier": "B",
+      "power_rank": 3,
+      "tier_reason": "B basic fallback hosting: current 512MB sleepy host, 750h/mo shared workspace — protect SKY MD hours.",
+      "signup_priority": "fallback"
     },
     {
       "id": "koyeb",
@@ -2879,7 +3390,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 5,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "serv00",
@@ -2902,7 +3417,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 6,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "alwaysdata",
@@ -2925,7 +3444,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 8,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "hfspaces",
@@ -2948,7 +3471,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 7,
+      "tier_reason": "B basic fallback: playground/web-only surface, no routable free API; manual use only.",
+      "signup_priority": "fallback"
     },
     {
       "id": "groq-llm",
@@ -2974,7 +3501,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 28,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "gemini-llm",
@@ -3000,7 +3531,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 31,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "openrouter-free",
@@ -3026,7 +3561,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 32,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "nvidia-nim",
@@ -3051,7 +3590,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 29,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "sambanova-llm",
@@ -3077,7 +3620,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 30,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "cohere-llm",
@@ -3102,7 +3649,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 42,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "zai-glm-flash",
@@ -3129,7 +3680,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 34,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "kilo-gateway",
@@ -3154,7 +3709,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 35,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "ovhcloud-ai",
@@ -3180,7 +3739,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 36,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "llm7",
@@ -3206,7 +3769,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 37,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "uncloseai",
@@ -3232,7 +3799,11 @@
       "category": "free",
       "uncensored": true,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 38,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "cloudflare-llm",
@@ -3257,7 +3828,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 33,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "vercel-gateway",
@@ -3282,7 +3857,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 61,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "fireworks-llm",
@@ -3307,7 +3886,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 43,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "cerebras-llm",
@@ -3332,7 +3915,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 62,
+      "tier_reason": "B basic fallback: filtered/quarantined general model (models=[]); demoted regardless of size, never route as uncensored.",
+      "signup_priority": "fallback"
     },
     {
       "id": "runware-image",
@@ -3358,7 +3945,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 5,
+      "tier_reason": "A top image API: FLUX.1 schnell/Qwen-Image, $2 one-time; business-email gate may reject Gmail, verify.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "stability-image",
@@ -3384,7 +3975,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 7,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "leonardo-image",
@@ -3410,7 +4005,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 8,
+      "tier_reason": "B basic fallback: playground/web-only surface, no routable free API; manual use only.",
+      "signup_priority": "fallback"
     },
     {
       "id": "recraft-image",
@@ -3435,7 +4034,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 9,
+      "tier_reason": "B basic fallback: playground/web-only surface, no routable free API; manual use only.",
+      "signup_priority": "fallback"
     },
     {
       "id": "wavespeed-image",
@@ -3461,7 +4064,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 6,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "fal-image",
@@ -3486,7 +4093,11 @@
       "category": "paid",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 11,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "replicate-image",
@@ -3511,7 +4122,11 @@
       "category": "paid",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 12,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "pika-video",
@@ -3536,7 +4151,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 10,
+      "tier_reason": "B basic fallback: playground/web-only surface, no routable free API; manual use only.",
+      "signup_priority": "fallback"
     },
     {
       "id": "dreamina-video",
@@ -3561,7 +4180,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 2,
+      "tier_reason": "A top video surface: Seedance ~120 daily credits web reported; playground only, watermarked, no free API.",
+      "signup_priority": "playground-only"
     },
     {
       "id": "vidu-video",
@@ -3586,7 +4209,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 11,
+      "tier_reason": "B basic fallback: playground/web-only surface, no routable free API; manual use only.",
+      "signup_priority": "fallback"
     },
     {
       "id": "runware-video",
@@ -3612,7 +4239,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 3,
+      "tier_reason": "A top video API: Seedance/Kling via $2 one-time pool (~40-180s); business-email gate, verify.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "fal-video",
@@ -3638,7 +4269,11 @@
       "category": "paid",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 13,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "replicate-video",
@@ -3663,7 +4298,11 @@
       "category": "paid",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 14,
+      "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
+      "signup_priority": "fallback"
     },
     {
       "id": "groq-orpheus-tts",
@@ -3689,7 +4328,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 11,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "inworld-tts",
@@ -3715,7 +4358,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 5,
+      "tier_reason": "A top voice: TTS-2, 70 min included on $0 plan, commercial licence listed; verify renewal.",
+      "signup_priority": "verify-first"
     },
     {
       "id": "unreal-tts",
@@ -3740,7 +4387,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 10,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "murf-tts",
@@ -3765,7 +4416,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 7,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "smallest-tts",
@@ -3790,7 +4445,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 8,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "fish-audio-tts",
@@ -3815,7 +4474,11 @@
       "category": "playground",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 13,
+      "tier_reason": "B basic fallback: playground/web-only surface, no routable free API; manual use only.",
+      "signup_priority": "fallback"
     },
     {
       "id": "kokoro-tts",
@@ -3840,7 +4503,11 @@
       "category": "selfhost",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 6,
+      "tier_reason": "A self-host voice: Kokoro-82M unlimited on own CPU, OpenAI-compatible; small model, reliability fallback workhorse.",
+      "signup_priority": "selfhost"
     },
     {
       "id": "groq-whisper-stt",
@@ -3866,7 +4533,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 4,
+      "tier_reason": "A top STT: Whisper large-v3-turbo free renewing 2h/day; batch only, caps cut Dec 2026.",
+      "signup_priority": "now"
     },
     {
       "id": "cartesia-ink-stt",
@@ -3891,7 +4562,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 8,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "rev-stt",
@@ -3916,7 +4591,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 9,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "pollinations-stt",
@@ -3942,7 +4621,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 10,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "whisper-selfhost-stt",
@@ -3967,7 +4650,11 @@
       "category": "selfhost",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 6,
+      "tier_reason": "A self-host STT: faster-whisper large-v3-turbo unlimited on own hardware; CPU viable.",
+      "signup_priority": "selfhost"
     },
     {
       "id": "gemini-embed",
@@ -3992,7 +4679,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 3,
+      "tier_reason": "A top embeddings: gemini-embedding-2 free tier; per-project limits, free-tier data-use terms.",
+      "signup_priority": "now"
     },
     {
       "id": "pollinations-embed",
@@ -4017,7 +4708,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 8,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "searchapi-search",
@@ -4042,7 +4737,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 10,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "parallel-search",
@@ -4067,7 +4766,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 14,
+      "tier_reason": "B basic fallback: card required; skip unless Wali explicitly approves.",
+      "signup_priority": "blocked"
     },
     {
       "id": "valyu-search",
@@ -4092,7 +4795,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 13,
+      "tier_reason": "B basic fallback: card required; skip unless Wali explicitly approves.",
+      "signup_priority": "blocked"
     },
     {
       "id": "scrapingbee-search",
@@ -4117,7 +4824,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 12,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "zenrows-browser",
@@ -4142,7 +4853,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 3,
+      "tier_reason": "A top browser/scrape: 5,000 credits/mo renewing free; rendered/premium pages cost more.",
+      "signup_priority": "now"
     },
     {
       "id": "scrapfly-browser",
@@ -4167,7 +4882,11 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 4,
+      "tier_reason": "A top browser/scrape: 1,000 credits/mo renewing; hard quota stop.",
+      "signup_priority": "now"
     },
     {
       "id": "scraperapi-browser",
@@ -4192,7 +4911,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 11,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "scrapingbee-browser",
@@ -4217,7 +4940,11 @@
       "category": "trial",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "power_rank": 12,
+      "tier_reason": "B basic fallback: basic/small/one-time allowance; use only when S/A exhausted or down, not signup priority.",
+      "signup_priority": "fallback"
     },
     {
       "id": "scrapedo-browser",
@@ -4242,7 +4969,193 @@
       "category": "free",
       "uncensored": false,
       "verified": "2026-12-29",
-      "verified_date": "2026-12-29"
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "power_rank": 5,
+      "tier_reason": "A top browser/scrape: 1,000 successful credits/mo, 5 concurrent; rendering/residential extra.",
+      "signup_priority": "now"
+    },
+    {
+      "id": "bloodshot",
+      "provider": "Anomaly (anomalyco)",
+      "name": "Bloodshot film studio",
+      "type": "video",
+      "base": "https://github.com/anomalyco/bloodshot",
+      "base_url": "https://github.com/anomalyco/bloodshot",
+      "models": [],
+      "model_examples": [
+        "celadon (2s 3D starter)",
+        "copper_relay (2.5s 2D+audio starter)"
+      ],
+      "free": "MIT open source; macOS arm64 + Linux x86_64 CLI, Windows experimental",
+      "free_allowance": "Self-hosted, no quota; ~5MB native film binary (maker claim)",
+      "signup": "https://github.com/anomalyco/bloodshot",
+      "signup_route": "brew install anomalyco/tap/bloodshot",
+      "env": "",
+      "env_var": "",
+      "card_required": false,
+      "risk": "med: v0.1.x, no back-compat before 1.0, Blood 0.0.23 pinned, MetalRT Apple-Silicon only",
+      "gpu": true,
+      "category": "selfhost",
+      "uncensored": false,
+      "verified": "2026-12-29",
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "signup_priority": "claim-when-ready",
+      "power_rank": 15,
+      "tier_reason": "B video/selfhost: Bloodshot MIT film studio, v0.1.x no back-compat; lib/film-studio.js routes to it only if binary installed.",
+      "priority": 915
+    },
+    {
+      "id": "opencode",
+      "provider": "Anomaly (anomalyco)",
+      "name": "OpenCode",
+      "type": "tool",
+      "base": "https://github.com/anomalyco/opencode",
+      "base_url": "https://opencode.ai",
+      "models": [],
+      "model_examples": [
+        "BYO model/API key"
+      ],
+      "free": "MIT open-source coding agent (~234k stars); model cost on user",
+      "free_allowance": "Self-hosted agent; no bundled free model quota",
+      "signup": "https://opencode.ai",
+      "signup_route": "https://opencode.ai/docs",
+      "env": "",
+      "env_var": "",
+      "card_required": false,
+      "risk": "low: mature, active; keys stay with user",
+      "gpu": false,
+      "category": "selfhost",
+      "uncensored": false,
+      "verified": "2026-12-29",
+      "verified_date": "2026-12-29",
+      "tier": "A",
+      "signup_priority": "claim-when-ready",
+      "power_rank": 1,
+      "tier_reason": "A tool: OpenCode MIT coding agent, BYO model; external option, not a routed API.",
+      "priority": 901
+    },
+    {
+      "id": "google-antigravity",
+      "provider": "Google",
+      "name": "Google Antigravity",
+      "type": "llm",
+      "base": "https://antigravity.google",
+      "base_url": "https://antigravity.google",
+      "models": [],
+      "model_examples": [
+        "Gemini Helium",
+        "Gemini 4 Hydrogen"
+      ],
+      "free": "Free individual tier, weekly-refreshed baseline agent quota (not unlimited)",
+      "free_allowance": "Weekly quota; Claude/GPT-OSS left free tier 2026-11-30",
+      "signup": "https://antigravity.google",
+      "signup_route": "Google account sign-in (standalone IDE/CLI only)",
+      "env": "",
+      "env_var": "",
+      "card_required": false,
+      "risk": "high if proxied: reusing Antigravity login in another app violates terms; playground-only, never route",
+      "gpu": false,
+      "category": "playground",
+      "uncensored": false,
+      "verified": "2026-12-29",
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "signup_priority": "fallback",
+      "power_rank": 63,
+      "tier_reason": "B llm playground-only, models=[] quarantined: never route or proxy its login (terms).",
+      "priority": 963
+    },
+    {
+      "id": "pentestagent",
+      "provider": "GH05TCREW",
+      "name": "PentestAgent",
+      "type": "tool",
+      "base": "https://github.com/GH05TCREW/pentestagent",
+      "base_url": "https://github.com/GH05TCREW/pentestagent",
+      "models": [],
+      "model_examples": [
+        "BYO LiteLLM model"
+      ],
+      "free": "MIT open source (~3.3k stars); model cost on user",
+      "free_allowance": "Self-hosted; authorized testing only",
+      "signup": "https://github.com/GH05TCREW/pentestagent",
+      "signup_route": "git clone + Docker",
+      "env": "",
+      "env_var": "",
+      "card_required": false,
+      "risk": "high: autonomous offensive tooling; reference patterns only, do not wire into W Agent runtime",
+      "gpu": false,
+      "category": "selfhost",
+      "uncensored": false,
+      "verified": "2026-12-29",
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "signup_priority": "fallback",
+      "power_rank": 2,
+      "tier_reason": "B tool reference only: MIT pentest agent; patterns adopted defensively, not wired into runtime.",
+      "priority": 902
+    },
+    {
+      "id": "decepticon",
+      "provider": "BitterSecurity",
+      "name": "Decepticon",
+      "type": "tool",
+      "base": "https://github.com/BitterSecurity/Decepticon",
+      "base_url": "https://github.com/BitterSecurity/Decepticon",
+      "models": [],
+      "model_examples": [
+        "BYO model"
+      ],
+      "free": "Apache-2.0 open source; model cost on user",
+      "free_allowance": "Self-hosted; written authorization required by README",
+      "signup": "https://github.com/BitterSecurity/Decepticon",
+      "signup_route": "Docker Compose",
+      "env": "",
+      "env_var": "",
+      "card_required": false,
+      "risk": "high: full autonomous red-team/C2; reference only, never integrate attack automation",
+      "gpu": false,
+      "category": "selfhost",
+      "uncensored": false,
+      "verified": "2026-12-29",
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "signup_priority": "fallback",
+      "power_rank": 3,
+      "tier_reason": "B tool reference only: autonomous red-team/C2; never integrate attack automation.",
+      "priority": 903
+    },
+    {
+      "id": "cai-aliasrobotics",
+      "provider": "Alias Robotics",
+      "name": "CAI (Cybersecurity AI) — ARCHIVED",
+      "type": "tool",
+      "base": "https://github.com/aliasrobotics/cai",
+      "base_url": "https://github.com/aliasrobotics/cai",
+      "models": [],
+      "model_examples": [
+        "alias1 (paid key)"
+      ],
+      "free": "Research-use only; commercial use prohibited; repo archived 2026-08-28",
+      "free_allowance": "None for production; successor CSI is commercial",
+      "signup": "https://aliasrobotics.com",
+      "signup_route": "Commercial license only",
+      "env": "",
+      "env_var": "",
+      "card_required": true,
+      "risk": "high: archived, unmaintained, restrictive license; do not adopt code",
+      "gpu": false,
+      "category": "paid",
+      "uncensored": false,
+      "verified": "2026-12-29",
+      "verified_date": "2026-12-29",
+      "tier": "B",
+      "signup_priority": "fallback",
+      "power_rank": 4,
+      "tier_reason": "B tool archived/restrictive licence; do not adopt.",
+      "priority": 904
     }
   ]
 }

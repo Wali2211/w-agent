@@ -9,6 +9,29 @@
 # image (~700MB+ with Chromium) will be slow to build/pull and Chromium
 # itself will OOM in 512MB. Same for Railway Free (0.5GB/service cap).
 # The browser-worker compose service needs the full image (Chromium binary).
+# --- builder: native deps only here (node-pty for the v5.1 terminal) ---
+# npm ci keeps --omit=optional so @huggingface/transformers (~1GB) stays
+# out; node-pty is then installed EXPLICITLY in isolation (a plain
+# `npm install node-pty` in-project would also pull transformers) and
+# copied in. Slim builds (WITH_CHROMIUM=false) skip node-pty: terminal
+# pipe fallback there. Compilers never reach the runtime image.
+FROM node:20-slim AS build
+ARG WITH_CHROMIUM=true
+RUN if [ "$WITH_CHROMIUM" = "true" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends \
+        python3 make g++ ca-certificates \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --omit=optional --no-audit --no-fund \
+ && if [ "$WITH_CHROMIUM" = "true" ]; then \
+      npm install --prefix /tmp/pty --no-audit --no-fund node-pty@^1.1.0 \
+      && cp -r /tmp/pty/node_modules/node-pty /build/node_modules/ \
+      && { chmod +x /build/node_modules/node-pty/prebuilds/*/spawn-helper 2>/dev/null || true; }; \
+    fi \
+ && npm cache clean --force
+
 FROM node:20-slim
 
 ARG WITH_CHROMIUM=true
@@ -29,7 +52,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl tini git python3 jq unzip procps \
     && if [ "$WITH_CHROMIUM" = "true" ]; then \
          apt-get install -y --no-install-recommends \
-           chromium fonts-liberation fonts-noto-core fonts-noto-color-emoji \
+           chromium ffmpeg fonts-liberation fonts-noto-core fonts-noto-color-emoji \
            fonts-freefont-ttf libnss3 libatk-bridge2.0-0 libgtk-3-0 \
            libasound2 libxkbcommon0 libgbm1; \
        fi \
@@ -37,9 +60,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Dependency layer first: only re-runs when package files change.
+# Dependencies from builder (incl. explicit node-pty on full builds;
+# transformers omitted via --omit=optional in the builder stage).
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --omit=optional --no-audit --no-fund && npm cache clean --force
+COPY --from=build /build/node_modules ./node_modules
 
 # App layer. lib/ holds lib/browser.js (CDP/local Chromium) used by the
 # agent and available to workers; scripts/ is host-side (backup/restore)

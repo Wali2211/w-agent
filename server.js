@@ -1,5 +1,5 @@
 'use strict';
-/* W Agent v5 by Muhammed Wali — uncensored-only agent. Zero npm deps.
+/* W Agent v5.1 by Muhammed Wali — uncensored-only agent. Zero npm deps.
    Browser = fetch+readability+search (512MB Render free cannot run Chromium
    reliably; Playwright+sparticuz evaluated and rejected: ~150MB+ RAM spike,
    cold-start blowup, crash risk next to agent loop). */
@@ -84,11 +84,18 @@ const catalogProviders=()=>CATALOG.filter(c=>(!c.type||c.type==='llm')&&c.catego
     (c.id==='aihorde'?'0000000000':['apisfreellm','keyaifreeapi','uncensoredllmsbs'].includes(c.id)?'free':
      filtered&&['kilo-gateway','ovhcloud-ai','llm7'].includes(c.id)?'free':''),
   models,free:c.free,signup:c.signup,uncensored:!filtered,
-  quarantined:false,filtered,catalog:true,category:c.category,risk:c.risk,gpu:c.gpu,env:c.env};});
-const allProviders=()=>{const core=PROVIDERS;const extra=catalogProviders()
-  .filter(c=>!core.some(p=>p.base===c.base));return[...core,...extra];};
+  quarantined:false,filtered,catalog:true,category:c.category,risk:c.risk,gpu:c.gpu,env:c.env,
+  tier:c.tier||'B',power_rank:c.power_rank||999,signup_priority:c.signup_priority||'fallback',tier_reason:c.tier_reason||''};});
+const allProviders=()=>{const core=PROVIDERS.map(p=>{const c=CATALOG.find(x=>x.id===p.id);
+  return c?{...p,tier:c.tier||'B',power_rank:c.power_rank||999,
+   signup_priority:c.signup_priority||'fallback',tier_reason:c.tier_reason||''}
+  :{...p,tier:p.quarantined?'B':'A',power_rank:500,signup_priority:'fallback',tier_reason:''};});
+ const extra=catalogProviders().filter(c=>!core.some(p=>p.base===c.base));return[...core,...extra];};
 const allConfigured=()=>allProviders().filter(p=>p.key&&!p.quarantined);
 const catalogPayload=()=>({count:CATALOG.length,
+  tiers:{S:CATALOG.filter(c=>c.tier==='S').length,A:CATALOG.filter(c=>c.tier==='A').length,
+   B:CATALOG.filter(c=>c.tier==='B').length},
+  routing:(typeof routingPayload==='function'?routingPayload():null),
   modelVariants:CATALOG.reduce((a,c)=>a+c.models.length,0),
   coreProviders:PROVIDERS.filter(p=>p.uncensored).length,
   coreModels:PROVIDERS.filter(p=>p.uncensored).reduce((a,p)=>a+p.models.length,0),
@@ -281,7 +288,7 @@ async function mcpCall(server,method,params={}){ // streamable-HTTP MCP client (
     try{data=JSON.parse(line?line.slice(5):txt);}catch{data={raw:esc(txt,500)};}
     return{status:r.status,sid,data};};
   const init=await rpc({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',
-    capabilities:{},clientInfo:{name:'W Agent',version:'5.0.0'}}});
+    capabilities:{},clientInfo:{name:'W Agent',version:'5.1.0'}}});
   const extra=init.sid?{'Mcp-Session-Id':init.sid}:{};
   await rpc({jsonrpc:'2.0',method:'notifications/initialized'},extra).catch(()=>{});
   const out=await rpc({jsonrpc:'2.0',id:2,method,params},extra);
@@ -345,7 +352,9 @@ function runJsPlugin(pl,args){ // sandboxed: no require/process/fs/network globa
   return{plugin:pl.name,result:esc(JSON.stringify(out??null),4000)};}
 const WRITE_TOOLS=new Set(['github_create_issue','github_create_or_update_file','github_create_branch','github_create_pr','render_trigger_deploy','telegram_send','whatsapp_send','mcp_call','plugin_run']);
 const needsApprovalTool=(name,args={})=>WRITE_TOOLS.has(name)||
-  (name==='rest_request'&&String(args.method||'GET').toUpperCase()!=='GET');
+  (name==='rest_request'&&String(args.method||'GET').toUpperCase()!=='GET')||
+  (name==='browser_fleet_submit'&&(args.steps||[]).some(st=>
+    ['browser_submit','browser_click','browser_fill'].includes(st&&st.tool)));
 const CODE_TOOLS=new Set(['run_code','shell_lite']);
 const T=(name,desc,props={},req=[])=>({name,desc,params:{type:'object',properties:props,required:req}});
 const S={type:'string'};
@@ -696,7 +705,10 @@ No native tool calling? Emit exactly one JSON: {"tool":"tool_name","args":{...}}
 function dashboardData(){return dashboardDataV5();}
 async function runEval(){return runEvalV5();}
 async function agentLoop(messages,prefProvider,prefModel,emit,opts={}){
-  const all=routedProviders(prefProvider);
+  const lastUser=[...messages].reverse().find(m=>m.role==='user')?.content;
+  const complexity=(opts.planner||opts.reflect||messages.length>8||
+    (typeof lastUser==='string'&&lastUser.length>600))?'substantive':'trivial';
+  const all=routedProviders(prefProvider,{complexity,mode:opts.routingMode});
   if(!all.length)throw new Error('No uncensored provider key configured. Set one in Render env or Catalog tab (README).');
   const chain=[];const pref=all.find(p=>p.id===prefProvider);
   if(pref)chain.push({p:pref,model:pref.models.includes(prefModel)?prefModel:pref.models[0]});
@@ -792,13 +804,13 @@ function zipWorkspace(){const files=[];const walk=(d,r='')=>{
   return Buffer.concat([...chunks,cd,end]);}
 
 
-/* ================= W Agent v5.0.0 CORE =================
+/* ================= W Agent v5.1.0 CORE (v5 core + fleet/media/terminal/voice/security/film) =================
    Patterns cloned: Hermes learning loop · Manus cheapest-surface-first routing ·
    Claude subagents/skills/hooks/MCP · Muse guard/approvals/audit ·
    Devin per-task workspace/PR flow · Gemini editable-plan research ·
    Lindy routines/dry-run · LangGraph checkpoint/HITL resume.
    VPS primary (Altare 4GB): W_AGENT_MODE=vps|render (auto: render if RENDER set). */
-const VERSION='5.0.0';
+const VERSION='5.1.0';
 const MODE=(process.env.W_AGENT_MODE||(process.env.RENDER?'render':'vps')).toLowerCase();
 const LIMITS=MODE==='vps'
  ?{subagents:8,steps:40,browser:true,schedulerMs:15000,memChunks:4000,evalProviders:6}
@@ -845,17 +857,50 @@ function quotaData(){const providers=allProviders().map(p=>{const u=state.usage[
 function dashboardDataV5(){return{...quotaData(),traces:state.traces.slice(-30),
  spans:state.spans.slice(-100),catalog:CATALOG.length,configured:allConfigured().map(p=>p.id),
  audit:state.audit.slice(0,30),learning:state.learning};}
-/* --- Manus cheapest-surface-first routing: keyless/free > trial > paid, healthy first --- */
-function routeScore(p){let s=0;const u=state.usage[p.id]||{};
- if(['aihorde','apisfreellm','keyaifreeapi','uncensoredllmsbs'].includes(p.id.replace('cat_','')))s-=50;
- if(/free|keyless|\$0|1\.5M|200 req|20 RPM/i.test(p.free||''))s-=30;
- if(p.category==='paid')s+=40;if(p.category==='trial')s+=10;
- if(health[p.id]&&!health[p.id].ok)s+=100;
+/* --- v5.1 tier routing (docs/TOP_APIS.md): DEFAULT power-first S>A>B by
+   power_rank, with S-credit preservation: trivial/short work goes to the
+   A workhorse first (Inferway), substantive/agent/long work goes S->A->B.
+   Toggle 'cheapest-surface' (UI/API/state.routingMode or ROUTING_MODE env):
+   renewing-free/keyless first, S trial credits later, B always last.
+   B is a circuit-breaker only: it sorts after every configured S/A. --- */
+state.routingMode=state.routingMode||process.env.ROUTING_MODE||'power-first';
+const routingMode=()=>state.routingMode==='cheapest-surface'?'cheapest-surface':'power-first';
+function routeScore(p,opts={}){let s=0;const u=state.usage[p.id]||{};
+ const tier=p.tier||'B',rank=p.power_rank||999;
+ if(health[p.id]&&!health[p.id].ok)s+=100000;
+ if((opts.mode||routingMode())==='cheapest-surface'){
+  if(tier==='B')s+=5000;
+  if(['aihorde','apisfreellm','keyaifreeapi','uncensoredllmsbs'].includes(p.id.replace('cat_','')))s-=500;
+  if(/free|keyless|\$0|1\.5M|200 req|20 RPM/i.test(p.free||''))s-=300;
+  if(p.category==='paid')s+=400;if(p.category==='trial')s+=100;
+  if(tier==='S')s+=200; // preserve scarce S trial credits in cheapest mode
+  s+=rank; }
+ else if(opts.complexity==='substantive'){
+  s+=({S:0,A:10000,B:20000}[tier]??20000)+rank; }
+ else{ // trivial: A workhorse first, then S reserve, B last
+  s+=({A:0,S:10000,B:20000}[tier]??20000)+rank; }
  s+=Math.min(30,(u.calls||0)/10);return s;}
-function routedProviders(prefId){const all=allConfigured();
+function routedProviders(prefId,opts={}){const all=allConfigured();
  const pref=all.find(p=>p.id===prefId);
- const rest=all.filter(p=>!pref||p.id!==pref.id).sort((a,b)=>routeScore(a)-routeScore(b));
+ const rest=all.filter(p=>!pref||p.id!==pref.id)
+  .sort((a,b)=>routeScore(a,opts)-routeScore(b,opts));
  return pref?[pref,...rest]:rest;}
+function routingPayload(){const order=routedProviders(null,{complexity:'substantive'});
+ const trivial=routedProviders(null,{complexity:'trivial'});
+ return{mode:routingMode(),default:'power-first',
+  note:'power-first: substantive S>A>B, trivial A-workhorse first (S preserved); cheapest-surface: free/keyless first, B last',
+  substantiveOrder:order.map(p=>({id:p.id,name:p.name,tier:p.tier||'B',power_rank:p.power_rank||null})),
+  trivialOrder:trivial.map(p=>({id:p.id,name:p.name,tier:p.tier||'B',power_rank:p.power_rank||null})),
+  tiers:{S:CATALOG.filter(c=>c.tier==='S').length,A:CATALOG.filter(c=>c.tier==='A').length,
+   B:CATALOG.filter(c=>c.tier==='B').length}};}
+function topApisPayload(q={}){const tier=q.tier?String(q.tier).toUpperCase():null;
+ const type=q.type?String(q.type):null;const limit=Math.min(200,Math.max(1,Number(q.limit)||66));
+ const rows=CATALOG.filter(c=>(!tier||c.tier===tier)&&(!type||c.type===type))
+  .sort((a,b)=>({S:0,A:1,B:2}[a.tier]-{S:0,A:1,B:2}[b.tier])||
+   String(a.type).localeCompare(String(b.type))||(a.power_rank||999)-(b.power_rank||999))
+  .slice(0,limit).map(c=>({...c,configured:!!((typeof vaultGet==='function'&&vaultGet('provider_'+c.id)?.key)||
+    (c.env&&process.env[c.env]))}));
+ return{count:rows.length,total:CATALOG.length,routing:routingPayload(),providers:rows};}
 /* --- planner / executor / critic (Gemini editable plan) --- */
 function heuristicPlan(goal){const g=String(goal||'');
  const steps=[{text:'Understand goal & constraints: '+g.slice(0,120),status:'pending',tool:null},
@@ -1256,8 +1301,17 @@ const FEATURE_RAW=[
  ['VPS/host','VPS mode 4-8GB primary (Altare)|d','Render fallback mode flag|d',
   'Always-on scheduler VPS|d','Docker/compose (other worker)|p',
   'System Chromium + ffmpeg hooks|p','Boot <512MB render-safe lazy loads|d'],
- ['Missing/external','Native computer-use desktop control|x','Phone/Android device control|x',
-  'Multi-user accounts/teams|x','Real-time voice conversation|x',
+  ['v5.1 fleet/media/terminal/voice','Browser fleet parallel tasks + takeover live view|p',
+  'Media studio image/video gen+edit (free/local/paid routes)|p',
+  'Own terminal per chat: takeover/handback, xterm UI|p',
+  'Live voice call: mute/PTT/timer/transcript (in-app, not PSTN)|p',
+  'Local voice Kokoro/Piper/Whisper into /api/voice|p',
+  'Security agent defensive scope-gated scans + report|d',
+  'Film studio code-first DSL + render plan/export|p',
+  'Top APIs S/A/B tier routing + cheapest-surface toggle|d',
+  'Deep reader URL/PDF/DOCX/EPUB/XLSX/YouTube/RSS/OCR/citations|d'],
+  ['Missing/external','Native computer-use desktop control|x','Phone/Android device control|x',
+  'Multi-user accounts/teams|x','Real-time voice conversation (PSTN/phone)|x',
   'Free uncensored video gen API (none verified)|x','Persistent disk on free tiers|x',
   'WhatsApp ban report/appeal API (none exists)|x','GPU on Altare (CPU only)|x']];
 const FEATURE_CHECKLIST=FEATURE_RAW.flatMap(([cat,...items])=>items.map(s=>{
@@ -1303,7 +1357,186 @@ if(browserLib&&browserLib.toolDefinitions)for(const d of browserLib.toolDefiniti
  const n=d.function.name;if(n==='browser_open'||n==='browser_fetch')continue;
  if(!TOOLS.some(x=>x.name===n)){TOOLS.push({name:n,desc:d.function.description,
   params:d.function.parameters});openAiTools.push(d);}}
+/* ===== v5.1 integration: browser-fleet / media / terminal / voice-call /
+   voice-local / security-agent / film-studio. All libs lazy + graceful:
+   a missing lib/dep/key degrades that tool family, never boot. Managers
+   are created on first use (512MB Render-safe). ===== */
+const tryLib=n=>{try{return require('./lib/'+n);}catch{return null;}};
+const fleetLib=tryLib('browser-fleet'),mediaLib=tryLib('media'),termLib=tryLib('terminal'),
+ voiceCallLib=tryLib('voice-call'),voiceLocalLib=tryLib('voice-local'),
+ secLib=tryLib('security-agent'),filmLib=tryLib('film-studio'),readerLib=tryLib('reader');
+let fleetMgr=null,termMgr=null,callMgr=null,voiceLocalClient=null;
+const V51_TOOLS=new Set();
+function registerV51(name,desc,params){if(TOOLS.some(t=>t.name===name))return;
+ const prm=params||{type:'object',properties:{}};
+ TOOLS.push({name,desc,params:prm});
+ openAiTools.push({type:'function',function:{name,description:desc,parameters:prm}});
+ V51_TOOLS.add(name);}
+if(fleetLib)for(const d of fleetLib.toolDefinitions)
+ registerV51(d.function.name,d.function.description,d.function.parameters);
+if(mediaLib)for(const d of mediaLib.TOOL_DEFINITIONS)
+ registerV51(d.function.name,d.function.description,d.function.parameters);
+if(termLib)for(const d of termLib.TOOL_DEFS)if(!d.userOnly) // takeover/approve stay UI-only
+ registerV51(d.name,d.desc,d.params);
+if(voiceCallLib)for(const d of voiceCallLib.TOOL_DEFINITIONS)
+ registerV51(d.name,d.description,d.parameters);
+if(secLib){
+ registerV51('security_checklist','Defensive recon/hardening checklist (authorized assets only)',
+  {type:'object',properties:{phases:{type:'array',items:S}}});
+ registerV51('security_scan','Defensive scanner hook (nmap/nuclei/trivy/gitleaks), dry-run default, scope+written-authorization gate, active scans need approval',
+  {type:'object',properties:{scanner:S,target:S,localPath:S,dryRun:{type:'boolean'},
+   approved:{type:'boolean'},engagement:{type:'object'}},required:['scanner']});
+ registerV51('security_report','Generate defensive security report (md+json) from findings; save:true writes to chat workspace',
+  {type:'object',properties:{title:S,findings:{type:'array'},engagement:{type:'object'},
+   save:{type:'boolean'}}});}
+if(filmLib){
+ registerV51('film_parse','Parse+validate a code-first film script (DSL) -> shot list + beat grid',
+  {type:'object',properties:{script:S,path:S}});
+ registerV51('film_plan','Film render plan (jobs routed to bloodshot/media/ffmpeg) without executing',
+  {type:'object',properties:{script:S,path:S}});
+ registerV51('film_render','WRITE execute film render plan (approval; dryRun default true)',
+  {type:'object',properties:{script:S,path:S,dryRun:{type:'boolean'}}});
+ registerV51('film_export','Export film project layout (AGENTS.md/scenes/shots/render-plan) into chat workspace',
+  {type:'object',properties:{script:S,path:S}});}
+if(readerLib)for(const d of readerLib.TOOL_DEFINITIONS)
+ registerV51(d.function.name,d.function.description,d.function.parameters);
+registerV51('top_apis','Top APIs tier view: S/A/B ranked catalog (docs/TOP_APIS.md)',
+ {type:'object',properties:{tier:S,type:S,limit:{type:'number'}}});
+registerV51('routing_status','Provider routing mode + order (power-first S/A/B vs cheapest-surface)');
+WRITE_TOOLS.add('security_scan');WRITE_TOOLS.add('film_render');
+WRITE_TOOLS.add('browser_fleet_user_action');
+CODE_TOOLS.add('terminal_run');CODE_TOOLS.add('terminal_write');
+function getVoiceLocal(){if(!voiceLocalLib)return null;
+ if(!voiceLocalClient)voiceLocalClient=voiceLocalLib.createVoiceLocal();
+ return voiceLocalClient;}
+function getFleet(){if(!fleetLib)return null;
+ if(!fleetMgr)fleetMgr=new fleetLib.BrowserFleet({
+  profile:process.env.FLEET_PROFILE||(MODE==='vps'?'4gb':'2gb'),
+  dataDir:path.join(WS,'browser-fleet'),liveView:'takeover',
+  managerOpts:{chromiumPath:chromePath()||undefined,adblock:true},
+  approve:async()=>false, // fail-closed: sensitive in-page actions denied; submit gate covers click/fill/submit steps
+  publish:(ch,ev,data,o)=>{try{if(rt)rt.publish(ch,ev,data,o||{});}catch{}},
+  planner:async(task)=>{const m=String(task.goal||'').match(/https?:\/\/\S+/);
+   const url=m?m[0]:'https://duckduckgo.com/html/?q='+encodeURIComponent(String(task.goal||'').slice(0,200));
+   return[{tool:'browser_open',args:{url}},{tool:'browser_read',args:{}}];}});
+ return fleetMgr;}
+function getTerm(){if(!termLib)return null;
+ if(!termMgr)termMgr=termLib.createTerminalManager({workspaceRoot:WS,realtime:rt,
+  maxSessions:MODE==='vps'?8:2,onAudit:e=>audit('terminal',e,e&&e.chatId)});
+ return termMgr;}
+function getCalls(){if(!voiceCallLib)return null;
+ if(!callMgr)callMgr=voiceCallLib.createCallManager({
+  voiceLocal:getVoiceLocal(),
+  verifyToken:(t,req)=>{let tok=t;
+   if(!tok){const m=/(?:^|;\s*)wagent=([^;]+)/.exec((req&&req.headers.cookie)||'');
+    tok=m?decodeURIComponent(m[1]):'';}
+   const sess=verify(tok);return sess&&sess.role==='owner'?{id:'owner',sid:sess.sid}:null;},
+  llm:async({text,history,onToken})=>{
+   const provs=routedProviders(null,{complexity:'trivial'});
+   if(!provs.length)throw new Error('no provider key configured for voice call');
+   let last;for(const p of provs.slice(0,3)){try{
+     const m=await callModel(p,p.models[0],
+      [{role:'system',content:'You are W Agent on a live voice call with Wali. Reply briefly, spoken style, no markdown.'},
+       ...(history||[])],false,onToken,0.7);
+     return m.content||'';}catch(e){last=e;}}
+   throw last;}});
+ return callMgr;}
+function mediaClientFor(chatId){if(!mediaLib)return null;
+ return mediaLib.createMediaClient({outputDir:chatNs(chatId).media});}
+function chatPathArg(chatId,v){ // media/film/security input paths stay in chat workspace
+ if(!v)return v;const f=safeChatWs(chatId,String(v).replace(/^\/+/,''));
+ return f;}
+async function runToolV51(name,a={},ctx={}){const chatId=chatIdSafe(ctx.chatId||'default');
+ if(name==='top_apis')return topApisPayload(a);
+ if(name==='routing_status')return routingPayload();
+ if(name.startsWith('browser_fleet_')){if(!fleetLib)return{error:'lib/browser-fleet.js not present'};
+  try{return await fleetLib.dispatchFleetTool(getFleet(),name,a,{chatId});}
+  catch(e){return{error:String(e.message||e),code:e.code||null};}}
+ if(name.startsWith('media_')){if(!mediaLib)return{error:'lib/media.js not present'};
+  const args={...a};
+  for(const k of['imagePath','maskPath','inputPath','audioPath'])
+   if(args[k])args[k]=chatPathArg(chatId,args[k]);
+  if(Array.isArray(args.inputs))args.inputs=args.inputs.map(x=>chatPathArg(chatId,x));
+  try{const r=await mediaLib.executeTool(mediaClientFor(chatId),name,args);
+   if(r&&r.path&&String(r.path).startsWith(chatDir(chatId))){
+    r.path=path.relative(chatDir(chatId),r.path);
+    r.url='/api/files/raw?chat='+encodeURIComponent(chatId)+'&path='+encodeURIComponent(r.path);}
+   audit('media',name,chatId);return r;}
+  catch(e){return{error:String(e.message||e),code:e.code||null,attempts:e.attempts||null};}}
+ if(name.startsWith('terminal_')){if(!termLib)return{error:'lib/terminal.js not present'};
+  try{return await termLib.dispatchTool(getTerm(),name,a,{chatId,actor:'agent'});}
+  catch(e){return{error:String(e.message||e)};}}
+ if(name.startsWith('voice_call_')){if(!voiceCallLib)return{error:'lib/voice-call.js not present'};
+  try{const h=voiceCallLib.createToolHandlers(getCalls());
+   if(!h[name])return{error:'unknown voice call tool '+name};
+   return await h[name](a);}
+  catch(e){return{error:String(e.message||e),code:e.code||null};}}
+ if(name.startsWith('security_')){if(!secLib)return{error:'lib/security-agent.js not present'};
+  try{
+   if(name==='security_checklist')return{checklist:secLib.reconChecklist({phases:a.phases||null}),
+    scanners:secLib.scannerStatus(),
+    note:'Defensive/authorized only. Active scans need scope allowlist + written authorization + approval.'};
+   if(name==='security_scan'){const dryRun=a.dryRun!==false;
+    const scanner=secLib.SCANNERS[a.scanner];
+    if(!scanner)return{error:'unknown scanner '+a.scanner,scanners:Object.keys(secLib.SCANNERS)};
+    if(!dryRun&&scanner.risk==='active'&&a.approved!==true)
+     return{error:'active scan needs explicit approval (approved:true after user approval)',approvalRequired:true};
+    const localPath=scanner.needsTarget?undefined:
+     chatPathArg(chatId,a.localPath||'workspace');
+    const auditLog=new secLib.AuditLog({file:path.join(chatDir(chatId),'security-audit.jsonl')});
+    const r=await secLib.runScan(a.scanner,a.target||'',{engagement:a.engagement||{},
+     dryRun,localPath,audit:auditLog,approve:async()=>a.approved===true});
+    audit('security_scan',a.scanner+' dryRun='+dryRun,chatId);return r;}
+   if(name==='security_report'){const r=secLib.generateReport({title:a.title||'Security review',
+     engagement:a.engagement||{},findings:Array.isArray(a.findings)?a.findings:[],
+     checklist:secLib.reconChecklist()});
+    let saved=null;
+    if(a.save){saved='security-report.md';
+     fs.writeFileSync(safeChatWs(chatId,saved),r.markdown);}
+    return{...r,saved};}
+  }catch(e){return{error:String(e.message||e),code:e.code||null};}}
+ if(name.startsWith('reader_')){if(!readerLib)return{error:'lib/reader.js not present'};
+  const args={...a};
+  if(args.path)args.path=chatPathArg(chatId,args.path);
+  try{return await readerLib.executeTool(name,args,{});}
+  catch(e){return{error:String(e.message||e),code:e.code||null};}}
+ if(name.startsWith('film_')){if(!filmLib)return{error:'lib/film-studio.js not present'};
+  try{const script=a.script||(a.path?fs.readFileSync(chatPathArg(chatId,a.path),'utf8'):null);
+   if(!script)return{error:'script (DSL text) or path (chat workspace) required'};
+   const film=filmLib.parseSceneScript(String(script).slice(0,50000));
+   const bloodshot=!!secLib?.which?.('bloodshot');
+   if(name==='film_parse')return{film,shots:filmLib.shotList(film),beats:filmLib.beatGrid(film)};
+   if(name==='film_plan')return{plan:filmLib.renderPlan(film,{bloodshotAvailable:bloodshot,
+     outputDir:'media/film'}),bloodshotAvailable:bloodshot};
+   if(name==='film_export'){const out=filmLib.exportProjectLayout(film,String(script),
+      {bloodshotAvailable:bloodshot,outputDir:'media/film'});
+     const written=[];
+     for(const[rel,content]of Object.entries(out.files)){
+      const f=safeChatWs(chatId,'film/'+out.slug+'/'+rel);
+      fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,content);
+      written.push('film/'+out.slug+'/'+rel);}
+     return{slug:out.slug,written,plan:out.plan};}
+   if(name==='film_render'){const plan=filmLib.renderPlan(film,{bloodshotAvailable:bloodshot,
+      outputDir:path.join(chatNs(chatId).media,'film')});
+     if(a.dryRun!==false)return{dryRun:true,plan,
+      note:'dry-run default; set dryRun:false (approval-gated) to execute'};
+     const executor=argv=>new Promise((resolve,reject)=>{
+      if(!['ffmpeg','bloodshot'].includes(argv[0]))return reject(new Error('executor allowlist: ffmpeg/bloodshot only'));
+      execFile(argv[0],argv.slice(1),{timeout:300000,cwd:chatNs(chatId).workspace},
+       (e,so,se)=>e?reject(new Error(argv[0]+' failed: '+esc(String(se||e.message),400)))
+        :resolve({argv:argv[0],log:esc(String(se||so),500)}));});
+     const r=await filmLib.executeRenderPlan(plan,{dryRun:false,
+      mediaClient:mediaClientFor(chatId),executor});
+     audit('film_render',film.title,chatId);return r;}
+  }catch(e){return{error:String(e.message||e),code:e.code||null};}}
+ return null;}
+function v51Status(){return{
+ fleet:!!fleetLib,media:!!mediaLib,terminal:!!termLib,voiceCall:!!voiceCallLib,
+ voiceLocal:!!voiceLocalLib,security:!!secLib,film:!!filmLib,reader:!!readerLib,
+ terminalPty:termMgr?termMgr.ptyAvailable():(termLib?undefined:null),
+ routing:routingMode(),tools51:V51_TOOLS.size};}
 async function runToolV5(name,a={},ctx={}){const chatId=ctx.chatId||'default';
+ const v51=await runToolV51(name,a,ctx);if(v51!==null)return v51;
  if(BROWSER_TOOLS.includes(name)){if(!browserLib)return{error:'lib/browser.js not present'};
   try{return await browserLib.dispatchTool(getBrowserMgr(),name,a,{chatId:chatIdSafe(chatId)});}
   catch(e){return{error:String(e.message),code:e.code||null,
@@ -1353,15 +1586,23 @@ async function runToolV5(name,a={},ctx={}){const chatId=ctx.chatId||'default';
   case 'quota':return quotaData();
   default:return null;}}
 /* --- voice stack: Deepgram / ElevenLabs / Cartesia / Groq Whisper, env-only --- */
-function voiceStatus(){return{
+function voiceStatus(){const vl=getVoiceLocal();
+ return{
  deepgram:!!process.env.DEEPGRAM_API_KEY,elevenlabs:!!process.env.ELEVENLABS_API_KEY,
  cartesia:!!process.env.CARTESIA_API_KEY,groqWhisper:!!process.env.GROQ_API_KEY,
  customTts:!!process.env.MEDIA_TTS_BASE_URL,customStt:!!process.env.MEDIA_STT_BASE_URL,
- note:'keys env-only; missing keys skipped in fallback chain; browser TTS/STT always available client-side'};}
+ local:vl?vl.status():null,
+ note:'local Kokoro/Piper/Whisper first when configured (no filter/quota); hosted keys env-only; browser TTS/STT always available client-side'};}
 async function voiceTts(text,chatId,opts={}){const t=String(text||'').slice(0,2000);
  const errors=[];const save=async(buf,ext,provider)=>{const name='media/tts-'+uid()+ext;
   fs.writeFileSync(path.join(chatDir(chatId),name),buf);
   return{provider,audioPath:name,bytes:buf.length,errors};};
+ const vl=getVoiceLocal();
+ if(vl&&opts.provider!=='hosted'&&vl.status().tts.some(x=>x.configured)){
+  try{const r=await vl.tts({text:t,profile:opts.profile||opts.voiceProfile,
+    voice:opts.localVoice,provider:['kokoro','piper','qwen3'].includes(opts.provider)?opts.provider:undefined});
+   return save(r.audio,'.'+(r.format||'mp3'),'local:'+r.provider);}
+  catch(e){errors.push('local: '+String(e.message));}}
  if(process.env.DEEPGRAM_API_KEY){try{
    const r=await fetch('https://api.deepgram.com/v1/speak?model='+
     (process.env.DEEPGRAM_TTS_MODEL||'aura-2-thalia-en'),{method:'POST',
@@ -1397,6 +1638,11 @@ async function voiceStt(a,chatId){const errors=[];let buf=null,mime=a.mime||'aud
   buf=fs.readFileSync(f);}
  else if(a.base64)buf=Buffer.from(String(a.base64).replace(/^data:[^,]+,/,'') ,'base64');
  else return{error:'path (chat workspace) or base64 required'};
+ const vl=getVoiceLocal();
+ if(vl&&a.provider!=='hosted'&&vl.status().stt.some(x=>x.configured)){
+  try{const r=await vl.stt({audio:buf,mime,language:a.language});
+   return{provider:'local:'+r.provider,text:r.text,errors};}
+  catch(e){errors.push('local: '+String(e.message));}}
  if(process.env.GROQ_API_KEY){try{const fd=new FormData();
    fd.append('file',new Blob([buf],{type:mime}),'audio.mp3');
    fd.append('model',process.env.GROQ_WHISPER_MODEL||'whisper-large-v3-turbo');
@@ -1448,8 +1694,10 @@ function session(req){const m=/(?:^|;\s*)wagent=([^;]+)/.exec(req.headers.cookie
 function readBody(req,limit=8e6){return new Promise((resolve,reject)=>{let d='';
   req.on('data',c=>{d+=c;if(d.length>limit)req.destroy();});
   req.on('end',()=>{try{resolve(d?JSON.parse(d):{});}catch{resolve({});}});req.on('error',reject);});}
-const providersPayload=()=>({providers:allProviders().map(p=>({id:p.id,name:p.name,models:p.models,
+const providersPayload=()=>({routing:routingPayload(),
+ providers:allProviders().map(p=>({id:p.id,name:p.name,models:p.models,
   configured:!!p.key,uncensored:p.uncensored,quarantined:!!p.quarantined,free:p.free,
+  tier:p.tier||'B',power_rank:p.power_rank||null,signup_priority:p.signup_priority||null,
   signup:p.signup,caveat:p.caveat||null,health:health[p.id]||null})),
   tools:{github:!!GH(),render:!!RENDER_KEY(),browser:true,code:true},connectors:connectorStatus(),defaultSystem:DEFAULT_SYSTEM});
 
@@ -1457,13 +1705,21 @@ const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://x');
   const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
   try{
-    if(url.pathname==='/healthz')return send(res,200,{ok:true,service:'w-agent',version:'5.0.0',
+    if(url.pathname==='/healthz')return send(res,200,{ok:true,service:'w-agent',version:VERSION,
       providers:allConfigured().map(p=>p.id),catalog:CATALOG.length,github:!!GH(),render:!!RENDER_KEY(),
       connectors:connectorStatus().filter(c=>c.connected).map(c=>c.id),mode:MODE,
       browser:{chromium:!!chromePath(),lib:!!browserLib},features:FEATURE_CHECKLIST.length,
-      tools:TOOLS.length,realtime:rt?rt.stats():null,memoryMB:Math.round(process.memoryUsage().rss/1048576)});
+      tools:TOOLS.length,v51:v51Status(),routing:routingMode(),realtime:rt?rt.stats():null,memoryMB:Math.round(process.memoryUsage().rss/1048576)});
     if(url.pathname==='/'&&req.method==='GET')return send(res,200,INDEX,'text/html; charset=utf-8');
     if(url.pathname==='/realtime-client.js')return send(res,200,rtSnippet,'text/javascript');
+    if(url.pathname==='/terminal-client.js')return send(res,200,termLib?termLib.CLIENT_SNIPPET:'/* terminal lib missing */','text/javascript');
+    if(url.pathname==='/voice-call-client.js')return send(res,200,voiceCallLib?voiceCallLib.CLIENT_SNIPPET:'/* voice-call lib missing */','text/javascript');
+    if(url.pathname.startsWith('/vendor/')){const vend={'/vendor/xterm.js':['@xterm/xterm/lib/xterm.js','text/javascript'],
+      '/vendor/xterm.css':['@xterm/xterm/css/xterm.css','text/css'],
+      '/vendor/addon-fit.js':['@xterm/addon-fit/lib/addon-fit.js','text/javascript']}[url.pathname];
+     if(!vend)return send(res,404,{error:'not found'});
+     try{return send(res,200,fs.readFileSync(path.join(__dirname,'node_modules',vend[0])),vend[1]);}
+     catch{return send(res,404,'/* vendor file not installed (npm ci) */',vend[1]);}}
     if(url.pathname==='/manifest.webmanifest')return send(res,200,MANIFEST,'application/manifest+json');
     if(url.pathname==='/sw.js')return send(res,200,SW,'text/javascript');
     if(url.pathname==='/api/login'&&req.method==='POST'){
@@ -1562,7 +1818,7 @@ const server=http.createServer(async(req,res)=>{
         saveState();return send(res,200,{ok:true,installed:state.plugins});}
       if(url.pathname==='/api/db'&&req.method==='GET')return send(res,200,{db:dbStatus});
       if(url.pathname==='/api/stack'&&req.method==='GET')
-        return send(res,200,{version:'5.0.0',db:dbStatus,
+        return send(res,200,{version:VERSION,db:dbStatus,v51:v51Status(),routing:routingPayload(),
           providers:providersPayload().providers,connectors:connectorStatus(),
           plugins:state.plugins.map(({code,...x})=>x),gallery:PLUGIN_GALLERY,
           mcpServers:mcpServers().map(x=>({name:x.name,url:x.url,hasKey:!!x.apiKey})),
@@ -1594,6 +1850,15 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/providers')return send(res,200,providersPayload());
       if(url.pathname==='/api/files'&&req.method==='GET')
         return send(res,200,await runTool('file_list',{},{chatId:url.searchParams.get('chat')||'default'}));
+      if(url.pathname==='/api/files/raw'&&req.method==='GET'){
+        const f=safeChatWs(url.searchParams.get('chat')||'default',url.searchParams.get('path')||'');
+        if(!fs.existsSync(f)||!fs.statSync(f).isFile())return send(res,404,{error:'file not found'});
+        const ext=path.extname(f).toLowerCase();
+        const mime={'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp',
+         '.gif':'image/gif','.mp4':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg',
+         '.wav':'audio/wav','.md':'text/markdown','.txt':'text/plain','.json':'application/json'}[ext]
+         ||'application/octet-stream';
+        return send(res,200,fs.readFileSync(f),mime);}
       if(url.pathname==='/api/files/download')
         return send(res,200,zipWorkspace(),'application/zip',
           {'Content-Disposition':'attachment; filename="w-agent-workspace.zip"'});
@@ -1610,7 +1875,7 @@ const server=http.createServer(async(req,res)=>{
           (skillPrompts?'\n'+skillPrompts:''),6000)},...history];
         const chatId=chatIdSafe(b.chatId||'default');chatDir(chatId);
         if(!state.chatsMeta[chatId]){state.chatsMeta[chatId]={title:'Chat '+chatId,at:Date.now()};saveState();}
-        const opts={sid:sess.sid,chatId,reflect:!!b.reflect,planner:!!b.planner,maxSteps:b.maxSteps,temperature:b.temperature,stream:url.pathname.endsWith('/stream')};
+        const opts={sid:sess.sid,chatId,reflect:!!b.reflect,planner:!!b.planner,maxSteps:b.maxSteps,temperature:b.temperature,routingMode:b.routingMode,stream:url.pathname.endsWith('/stream')};
         if(!opts.stream){const events=[];
           const out=await agentLoop(msgs,b.provider,b.model,e=>{events.push(e);rtChat(chatId,e.type,e);},opts);
           return send(res,200,{...out,events});}
@@ -1672,8 +1937,8 @@ const server=http.createServer(async(req,res)=>{
         return send(res,200,browserLib?getBrowserMgr().status():{lib:false,chromium:!!chromePath()});
       if(url.pathname==='/api/voice/status'&&req.method==='GET')
         return send(res,200,{...voiceStatus(),
-         sttOrder:['Groq Whisper','Deepgram Nova-3','browser'],
-         ttsOrder:['Deepgram Aura-2','Cartesia Sonic','ElevenLabs','browser'],
+         sttOrder:['local Whisper (if configured)','Groq Whisper','Deepgram Nova-3','browser'],
+         ttsOrder:['local Kokoro/Piper (if configured)','Deepgram Aura-2','Cartesia Sonic','ElevenLabs','browser'],
          note:'Pollinations audio is NOT keyless (key+balance required); voice layer is provider-filtered, LLM brain is uncensored'});
       if(url.pathname==='/api/voice/tts'&&req.method==='POST'){const b=await readBody(req);
         const r=await voiceTts(String(b.text||'').slice(0,Number(process.env.VOICE_MAX_CHARS)||2000),
@@ -1684,6 +1949,42 @@ const server=http.createServer(async(req,res)=>{
         return send(res,503,r);}
       if(url.pathname==='/api/voice/stt'&&req.method==='POST'){const b=await readBody(req);
         return send(res,200,await voiceStt(b,b.chatId||'default'));}
+      if(url.pathname==='/api/top-apis'&&req.method==='GET')
+        return send(res,200,topApisPayload({tier:url.searchParams.get('tier'),
+         type:url.searchParams.get('type'),limit:url.searchParams.get('limit')}));
+      if(url.pathname==='/api/routing'&&req.method==='GET')return send(res,200,routingPayload());
+      if(url.pathname==='/api/routing'&&req.method==='POST'){const b=await readBody(req);
+        if(!['power-first','cheapest-surface'].includes(b.mode))
+         return send(res,400,{error:'mode must be power-first or cheapest-surface'});
+        state.routingMode=b.mode;saveState();audit('routing_mode',b.mode,'default');
+        return send(res,200,routingPayload());}
+      if(url.pathname==='/api/fleet/status'&&req.method==='GET')
+        return send(res,200,fleetLib?{...getFleet().status(),tasks:getFleet().listTasks({chatId:url.searchParams.get('chat')||undefined}),metrics:getFleet().metrics()}
+         :{error:'lib/browser-fleet.js not present'});
+      if(url.pathname==='/api/media/providers'&&req.method==='GET')
+        return send(res,200,mediaLib?{providers:mediaClientFor(url.searchParams.get('chat')||'default').providerStatus()}
+         :{error:'lib/media.js not present'});
+      if(url.pathname==='/api/terminal/status'&&req.method==='GET')
+        return send(res,200,termLib?{...getTerm().status(url.searchParams.get('chat')||'default'),
+         ptyAvailable:getTerm().ptyAvailable(),approvals:getTerm().approvals(url.searchParams.get('chat')||'default')}
+         :{error:'lib/terminal.js not present'});
+      if(url.pathname==='/api/terminal/message'&&req.method==='POST'){const b=await readBody(req);
+        if(!termLib)return send(res,503,{error:'lib/terminal.js not present'});
+        try{return send(res,200,await getTerm().handleClientMessage(
+          chatIdSafe(b.chatId||'default'),b.msg||{},'user'));}
+        catch(e){return send(res,200,{error:String(e.message||e)});}}
+      if(url.pathname==='/api/voice/call/status'&&req.method==='GET')
+        return send(res,200,voiceCallLib?{calls:getCalls().list(),wsPath:'/api/voice/call'}
+         :{error:'lib/voice-call.js not present'});
+      if(url.pathname==='/api/security/status'&&req.method==='GET')
+        return send(res,200,secLib?{scanners:secLib.scannerStatus(),checklist:secLib.reconChecklist()}
+         :{error:'lib/security-agent.js not present'});
+      if(url.pathname==='/api/tool'&&req.method==='POST'){const b=await readBody(req);
+        // Owner-session UI route for v5.1 tool families only; agent-loop
+        // approval gates still apply to agent-initiated calls.
+        if(!V51_TOOLS.has(b.name))return send(res,400,{error:'only v5.1 tools via /api/tool'});
+        audit('ui_tool',b.name,b.chatId||'default');
+        return send(res,200,await runTool(b.name,b.args||{},{chatId:b.chatId||'default'}));}
       if(url.pathname==='/api/hooks'&&req.method==='GET')return send(res,200,{hooks:state.hooks});
       if(url.pathname==='/api/hooks'&&req.method==='POST'){const b=await readBody(req);
         const h=state.hooks.find(x=>x.id===b.id);
@@ -1693,7 +1994,8 @@ const server=http.createServer(async(req,res)=>{
     return send(res,404,{error:'not found'});
   }catch(e){return send(res,500,{error:String(e.message||e).slice(0,500)});}});
 if(rt)try{rt.attach(server);}catch{}
-if(require.main===module)dbLoad().finally(()=>server.listen(PORT,()=>console.log('W Agent v5 on '+PORT+
+try{const calls=getCalls();if(calls)calls.attach(server);}catch{}
+if(require.main===module)dbLoad().finally(()=>server.listen(PORT,()=>console.log('W Agent v5.1 on '+PORT+
   ' mode:'+MODE+' providers:'+(allConfigured().map(p=>p.id).join(',')||'none')+' catalog:'+CATALOG.length+' db:'+DB.kind+' chromium:'+!!chromePath())));
 /* ===== v3 scheduler tick (cron-like; only while awake) ===== */
 async function schedulerTick(now=Date.now()){const fired=[];
@@ -1716,4 +2018,6 @@ module.exports={server,runTool,browserOpen,browserSearch,PROVIDERS,CATALOG,catal
   pluginInstall,pluginValidate,runJsPlugin,PLUGIN_GALLERY,dbStatus:()=>dbStatus,DB,
   VERSION,MODE,LIMITS,FEATURE_CHECKLIST,featurePayload,quotaData,memorySearchV5,
   isolationTest,createPlan,readPlan,spawnSubagents,runEvalV5,browserOpenV5,agentLoop,
-  unifiedDiff,mediaRoutes,nextCron,getBrowserMgr,realtime:()=>rt};
+  unifiedDiff,mediaRoutes,nextCron,getBrowserMgr,realtime:()=>rt,
+  routedProviders,routingPayload,topApisPayload,v51Status,V51_TOOLS,
+  getFleet,getTerm,getCalls,getVoiceLocal,runToolV51};

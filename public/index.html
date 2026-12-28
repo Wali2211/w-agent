@@ -10,7 +10,7 @@ header{padding:10px 14px;display:flex;gap:8px;align-items:center;border-bottom:1
 body.light header{background:#fff}h1{font-size:17px;margin:0;flex:1}h1 span{color:var(--acc)}
 select,input,textarea,button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit}
 button{cursor:pointer}button.primary{background:linear-gradient(90deg,var(--acc),#7c4dff);color:#fff;border:0;font-weight:700}
-nav{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}nav button{flex:1}nav button.on{border-color:var(--acc);color:var(--acc)}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}nav button{flex:1 1 auto}nav button.on{border-color:var(--acc);color:var(--acc)}
 main{flex:1;overflow:auto;padding:12px;max-width:860px;width:100%;margin:0 auto}
 .msg{margin:10px 0;padding:11px 13px;border-radius:14px;white-space:pre-wrap;word-break:break-word;line-height:1.45}
 .user{background:#1c2a5e;margin-left:12%}.assistant{background:var(--card);border:1px solid var(--line);margin-right:6%}
@@ -38,7 +38,9 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <nav><button data-tab="chat" class="on">Chat</button><button data-tab="tasks">Tasks</button>
 <button data-tab="connect">Connect</button><button data-tab="plugins">Plugins</button>
 <button data-tab="stack">Stack</button><button data-tab="files">Files</button>
-<button data-tab="providers">APIs</button><button data-tab="catalog">Catalog</button>
+<button data-tab="providers">APIs</button><button data-tab="catalog">Catalog</button><button data-tab="fleet">Fleet</button>
+<button data-tab="media">Media</button><button data-tab="terminal">Terminal</button>
+<button data-tab="call">Call</button><button data-tab="topapis">Top APIs</button>
 <button data-tab="traces">Traces</button><button data-tab="quota">Quota</button>
 <button data-tab="eval">Eval</button><button data-tab="features">Features</button>
 <button data-tab="subagents">Subagents</button><button data-tab="settings">Settings</button></nav>
@@ -77,6 +79,57 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <div id="catalog"></div>
 <h3>📊 Quota / reliability dashboard</h3><div id="dashboard" class="small"></div>
 <p><button id="evalBtn">▶ Run eval harness</button></p><div id="evalOut" class="small"></div></section>
+<section id="tab-fleet" class="hidden"><h3>🛰 Browser Fleet — parallel tasks + live view</h3>
+<p class="small">RAM-profile pool of Chromium slots (VPS). Takeover freezes the agent and streams live frames; hand back resumes it. On Render free (no Chromium) tasks fail honestly — use browser-lite in Chat.</p>
+<div class="row"><input id="fleetGoal" placeholder="Goal or URL for a parallel browser task…" style="flex:1">
+<button id="fleetSubmit" class="primary">Submit task</button><button id="fleetRefresh">Refresh</button></div>
+<div id="fleetStatus" class="small" style="margin:8px 0"></div>
+<img id="fleetFrame" alt="Fleet live view" style="max-width:100%;border:1px solid var(--line);border-radius:12px;display:none">
+<div id="fleetTasks"></div></section>
+<section id="tab-media" class="hidden"><h3>🎬 Media Studio + Film</h3>
+<p class="small">Image/video gen+edit across free/local/paid routes (Pollinations keyless, AI Horde, Cloudflare, ComfyUI/SD-WebUI local, Venice/NanoGPT paid). Results save into this chat's media folder.</p>
+<div id="mediaProviders" class="small"></div>
+<div class="row" style="margin:8px 0"><select id="mediaTool">
+<option value="media_image_gen">Image generate</option><option value="media_video_gen">Video generate</option>
+<option value="media_image_edit">Image edit (path in prompt box 2)</option>
+<option value="media_upscale">Upscale</option><option value="media_bg_remove">Remove background</option></select>
+<input id="mediaPrompt" placeholder="Prompt…" style="flex:1"><button id="mediaGo" class="primary">Generate</button></div>
+<input id="mediaPath" placeholder="Input image path in chat workspace (edit/upscale/bg only), e.g. media/x.png" style="width:100%">
+<div id="mediaOut" class="small" style="margin-top:8px"></div>
+<h3>🎞 Film studio (code-first DSL)</h3>
+<textarea id="filmScript" rows="7" style="width:100%">film "Copper Relay" fps=30 width=1280 height=720 bpm=120
+scene intro duration=2.5
+  shot lamp kind=2d prompt="copper lamp fading on, dark room" duration=2.5
+  beat at=0 cue=lamp-on
+scene outro duration=2
+  shot cup kind=3d prompt="path-traced ceramic cup on table" duration=2</textarea>
+<p><button id="filmPlan">Render plan (dry-run)</button> <button id="filmExport">Export project</button></p>
+<div id="filmOut" class="small"></div></section>
+<section id="tab-terminal" class="hidden"><h3>⌨ Terminal — your shell, agent continues</h3>
+<p class="small">Persistent per-chat shell (PTY on VPS full image, pipe fallback elsewhere). Typing takes over and freezes agent commands; hand back to resume. Destructive agent commands need your approval below.</p>
+<div id="termHost" style="height:420px;border:1px solid var(--line);border-radius:12px;overflow:hidden"></div>
+<div id="termApprovals" style="margin-top:8px"></div>
+<p class="small" id="termStatus"></p></section>
+<section id="tab-call" class="hidden"><h3>📞 Voice Call — talk to W Agent</h3>
+<p class="small">Live in-app call (not a phone/PSTN call; tab must stay open, HTTPS mic). STT/TTS: local Whisper/Kokoro if configured, else Deepgram/Cartesia/ElevenLabs/Groq keys.</p>
+<div class="prov" style="text-align:center">
+<div id="callState" style="font-size:20px;font-weight:700">idle</div>
+<div id="callTimer" class="small">00:00</div>
+<p><button id="callStart" class="primary">Start call</button>
+<button id="callMute">Mute</button><button id="callPtt">Hold to talk (PTT)</button>
+<button id="callEnd">End</button></p>
+<label class="small">Voice <select id="callVoice"><option>default</option><option>female</option>
+<option>male</option><option>narrator</option><option>roast</option><option>fast</option></select></label>
+<label class="small"><input type="checkbox" id="callSpeaker" checked> Speaker</label></div>
+<h4>Transcript</h4><div id="callTranscript" class="small"></div></section>
+<section id="tab-topapis" class="hidden"><h3>🏆 Top APIs — S/A/B tiers</h3>
+<p class="small">Power-first by default: substantive work S→A→B, trivial work A-workhorse first so scarce S credits are preserved. Cheapest-surface burns free/keyless first (B still last).</p>
+<div class="row"><select id="routingMode"><option value="power-first">Power-first (S/A/B)</option>
+<option value="cheapest-surface">Cheapest-surface</option></select>
+<button id="routingSave" class="primary">Apply routing</button>
+<select id="topTier"><option value="">All tiers</option><option>S</option><option>A</option><option>B</option></select>
+<button id="topRefresh">Refresh</button></div>
+<div id="routingInfo" class="small" style="margin:8px 0"></div><div id="topApis"></div></section>
 <section id="tab-traces" class="hidden"><h3>🛰 Traces timeline</h3>
 <p><button id="refreshTraces">Refresh</button> <button id="isoBtn">▶ Isolation test</button></p>
 <div id="traces" class="small"></div><h3>Audit</h3><div id="audit" class="small"></div></section>
@@ -86,7 +139,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <p><button id="evalBtn2" class="primary">▶ Run eval</button>
 <button id="evalMockBtn">▶ Run mock eval (no key)</button></p>
 <div id="evalOut2" class="small"></div><h3>History</h3><div id="evalHist" class="small"></div></section>
-<section id="tab-features" class="hidden"><h3>✅ 110-feature checklist</h3>
+<section id="tab-features" class="hidden"><h3>✅ Feature checklist</h3>
 <input id="featSearch" placeholder="Filter features…" style="width:100%">
 <div id="features" class="small"></div></section>
 <section id="tab-subagents" class="hidden"><h3>🤖 Subagent board</h3>
@@ -113,7 +166,12 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <textarea id="input" placeholder="Give W Agent a task… e.g. search web, check my repos, deploy…"></textarea>
 <button id="send" class="primary">Send</button></div>
 <div id="imgName" class="small"></div></footer></div>
+<link rel="stylesheet" href="/vendor/xterm.css">
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
 <script src="/realtime-client.js"></script>
+<script src="/terminal-client.js"></script>
+<script src="/voice-call-client.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let providers=[],chatId=localStorage.getItem('wa_chat')||'default',history=JSON.parse(localStorage.getItem('wa_hist')||'[]'),
@@ -127,8 +185,8 @@ $('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();a
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function showTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
- ['chat','tasks','connect','plugins','stack','files','providers','catalog','traces','quota','eval','features','subagents','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
- if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();if(t==='catalog')loadCatalog();if(t==='traces')loadTraces();if(t==='quota')loadQuota();if(t==='eval')loadEvalHist();if(t==='features')loadFeatures();if(t==='subagents')loadSubs();}
+ ['chat','tasks','connect','plugins','stack','files','providers','catalog','fleet','media','terminal','call','topapis','traces','quota','eval','features','subagents','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+ if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();if(t==='catalog')loadCatalog();if(t==='traces')loadTraces();if(t==='quota')loadQuota();if(t==='eval')loadEvalHist();if(t==='features')loadFeatures();if(t==='subagents')loadSubs();if(t==='fleet')loadFleet();if(t==='media')loadMedia();if(t==='terminal')initTerminal();if(t==='topapis')loadTopApis();}
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
  if(r.status===401){showLogin();throw new Error('login');}return r;}
 function showLogin(){$('login').classList.remove('hidden');$('app').classList.add('hidden');}
@@ -282,7 +340,7 @@ async function loadCatalog(){const r=await api('/api/catalog');const d=await r.j
  const render=q=>{$('catalog').innerHTML=d.providers
   .filter(c=>!q||JSON.stringify(c).toLowerCase().includes(q.toLowerCase()))
   .map(c=>`<div class="prov"><span class="dot ${c.configured||c.keyless?'ok':''}"></span><b>${c.name}</b>
-   <span class="badge">${c.category}</span>${c.gpu?' <span class="badge">GPU</span>':''}
+   <span class="badge">${c.tier||''} ${c.type||''} #${c.power_rank||''}</span> <span class="badge">${c.category}</span>${c.gpu?' <span class="badge">GPU</span>':''}
    <div class="small">${c.free}</div><div class="small">${c.base} · ${c.models.join(', ')||'models: check site'}</div>
    <div class="small">Env ${c.env} · risk: ${c.risk} · verified ${c.verified}</div>
    <div class="small"><a href="${c.signup}" target="_blank" rel="noopener" style="color:var(--acc)">Get key / signup</a></div>
@@ -404,7 +462,108 @@ function initRealtime(){if(rtClient||typeof WRealtime==='undefined')return;
   rtClient.on('*',(d,m)=>{if(m&&m.channel&&m.channel.startsWith('subagent:'))loadSubs();
    if(d&&(d.type==='tool'||d.type==='plan')){$('status').textContent='Live: '+(d.tool||d.type);}});
   rtClient.on('_open',()=>{$('dbBanner').textContent+=' · ⚡ realtime live';});
+  rtClient.on('browser:frame',d=>{if(d&&d.base64){const img=$('fleetFrame');
+   img.src='data:'+(d.mime||'image/jpeg')+';base64,'+d.base64;img.style.display='block';}});
+  rtClient.on('browser:state',()=>{if(!$('tab-fleet').classList.contains('hidden'))loadFleet();});
+  ['terminal:output','terminal:state','terminal:takeover','terminal:approval','terminal:exit']
+   .forEach(ev=>rtClient.on(ev,d=>{if(wt)wt.handleMessage({event:ev,data:d});}));
  }catch{}}
+/* ===== v5.1 UI: fleet / media+film / terminal / voice call / top APIs ===== */
+async function uiTool(name,args){const r=await api('/api/tool',{method:'POST',
+ body:JSON.stringify({name,args:args||{},chatId})});return r.json();}
+async function loadFleet(){try{const r=await api('/api/fleet/status?chat='+encodeURIComponent(chatId));
+ const d=await r.json();
+ $('fleetStatus').textContent=d.error?d.error:
+  `Profile ${d.profile.name} · ${d.profile.browsers} browsers · ${d.profile.tabs} tabs · max ${d.profile.maxTasks} tasks · running ${d.running} · queue ${d.metrics.queueDepth} · frames ${d.metrics.framesSent}`;
+ $('fleetTasks').innerHTML=(d.tasks||[]).map(t=>`<div class="prov"><b>${escH(t.id)}</b>
+  <span class="badge">${escH(t.state)}</span> <span class="small">${escH(t.goal||'')} ${escH(t.error||'')}</span>
+  <div>${['pause','resume','takeover','handback','cancel'].map(a=>
+   `<button onclick="fleetAct('${t.id}','${a}')">${a}</button>`).join(' ')}</div></div>`).join('')
+  ||'<p class="small">No fleet tasks yet.</p>';}catch(e){$('fleetStatus').textContent=e.message;}}
+window.fleetAct=async(id,action)=>{const name='browser_fleet_'+action;
+ const d=await uiTool(name,{taskId:id});
+ if(action==='takeover'&&rtClient)rtClient.subscribe('task:'+id);
+ if(d&&d.error)alert(d.error);loadFleet();};
+$('fleetRefresh').onclick=loadFleet;
+$('fleetSubmit').onclick=async()=>{const goal=$('fleetGoal').value.trim();if(!goal)return;
+ const d=await uiTool('browser_fleet_submit',{goal});
+ if(d&&d.error)alert(d.error);$('fleetGoal').value='';loadFleet();};
+async function loadMedia(){try{const r=await api('/api/media/providers?chat='+encodeURIComponent(chatId));
+ const d=await r.json();
+ $('mediaProviders').innerHTML=(d.providers||[]).map(p=>
+  `<span class="dot ${p.configured?'ok':''}"></span>${escH(p.label||p.name)} `).join('· ')
+  ||escH(d.error||'');}catch{}}
+$('mediaGo').onclick=async()=>{const tool=$('mediaTool').value;
+ $('mediaOut').textContent='Working… (free queues can be slow)';
+ const args={prompt:$('mediaPrompt').value};
+ if($('mediaPath').value.trim())args.imagePath=$('mediaPath').value.trim();
+ const d=await uiTool(tool,args);
+ $('mediaOut').innerHTML=d.error?escH(d.error):
+  `${d.url?`<img src="${d.url}" style="max-width:100%;border-radius:12px">`:''}
+   <pre>${escH(JSON.stringify(d,null,1).slice(0,1500))}</pre>`;};
+$('filmPlan').onclick=async()=>{const d=await uiTool('film_plan',{script:$('filmScript').value});
+ $('filmOut').innerHTML='<pre>'+escH(JSON.stringify(d,null,1).slice(0,3000))+'</pre>';};
+$('filmExport').onclick=async()=>{const d=await uiTool('film_export',{script:$('filmScript').value});
+ $('filmOut').innerHTML='<pre>'+escH(JSON.stringify(d,null,1).slice(0,2000))+'</pre>';};
+let wt=null;
+async function initTerminal(){if(wt)return;
+ const send=async msg=>{const r=await api('/api/terminal/message',{method:'POST',
+   body:JSON.stringify({chatId,msg})});const d=await r.json();
+  if(d&&d.type==='terminal:state'&&wt)wt.handleMessage({event:'terminal:state',data:d});
+  if(d&&d.error)$('termStatus').textContent=d.error;return d;};
+ const onApproval=a=>{const div=document.createElement('div');div.className='approve';
+  div.innerHTML=`<b>⚠ Terminal approval:</b> <code>${escH(a.command||'')}</code>
+   <div class="small">${escH((a.reasons||[]).join('; '))}</div>`;
+  const yes=document.createElement('button');yes.className='primary';yes.textContent='Approve';
+  const no=document.createElement('button');no.textContent='Deny';
+  yes.onclick=()=>{send({type:'terminal:approve',approvalId:a.approvalId});div.remove();};
+  no.onclick=()=>{send({type:'terminal:deny',approvalId:a.approvalId});div.remove();};
+  div.append(yes,no);$('termApprovals').appendChild(div);};
+ if(typeof WTerminal!=='undefined'&&typeof Terminal!=='undefined'){
+  wt=new WTerminal($('termHost'),{chatId,send,onApproval,
+   onState:d=>{$('termStatus').textContent='mode '+(d.mode||'')+' · '+(d.state||'');}});
+ }else{$('termHost').innerHTML='<p class="small" style="padding:10px">xterm.js not loaded (npm ci) — agent terminal tools still work via Chat.</p>';}
+ try{const r=await api('/api/terminal/status?chat='+encodeURIComponent(chatId));const d=await r.json();
+  $('termStatus').textContent='PTY '+(d.ptyAvailable?'available':'unavailable (pipe fallback)')+
+   ' · state '+(d.state||'none');}catch{}}
+let voiceCall=null,callMuted=false;
+function callLog(who,text){const d=document.createElement('div');d.className='todo';
+ d.textContent=who+': '+text;$('callTranscript').appendChild(d);d.scrollIntoView();}
+$('callStart').onclick=async()=>{if(typeof WVoiceCall==='undefined')
+  return alert('voice-call client not loaded');
+ voiceCall=new WVoiceCall({voice:$('callVoice').value,
+  onState:s=>{$('callState').textContent=(s.state||s)+(s.muted?' (muted)':'');},
+  onTimer:t=>{$('callTimer').textContent=t.display||t;},
+  onTranscript:e=>{if(e.final!==false)callLog(e.role==='agent'?'W Agent':'You',e.text||'');},
+  onError:e=>callLog('error',e.message||e.code||'error')});
+ try{await voiceCall.start();$('callState').textContent='connecting…';}
+ catch(e){alert('Mic/call failed: '+e.message+' (HTTPS + mic permission needed)');}};
+$('callMute').onclick=()=>{if(!voiceCall)return;callMuted=!callMuted;
+ if(voiceCall.toggleMute)voiceCall.toggleMute();
+ else if(callMuted&&voiceCall.mute)voiceCall.mute();
+ else if(!callMuted&&voiceCall.unmute)voiceCall.unmute();
+ $('callMute').textContent=callMuted?'Unmute':'Mute';};
+const pttBtn=$('callPtt');
+pttBtn.addEventListener('pointerdown',()=>{if(voiceCall&&voiceCall.ptt)voiceCall.ptt(true);});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>
+ pttBtn.addEventListener(ev,()=>{if(voiceCall&&voiceCall.ptt)voiceCall.ptt(false);}));
+$('callEnd').onclick=()=>{if(voiceCall&&voiceCall.end)voiceCall.end();
+ $('callState').textContent='ended';};
+$('callSpeaker').onchange=e=>{if(voiceCall&&voiceCall.setSpeaker)voiceCall.setSpeaker(e.target.checked);};
+async function loadTopApis(){const tier=$('topTier').value;
+ const r=await api('/api/top-apis?limit=80'+(tier?'&tier='+tier:''));const d=await r.json();
+ if(d.routing){$('routingMode').value=d.routing.mode;
+  $('routingInfo').innerHTML=`Mode <b>${escH(d.routing.mode)}</b> · S=${d.routing.tiers.S} A=${d.routing.tiers.A} B=${d.routing.tiers.B}<br>`+
+   'Substantive: '+d.routing.substantiveOrder.slice(0,8).map(p=>`${escH(p.name)} (${p.tier})`).join(' → ')+
+   '<br>Trivial: '+d.routing.trivialOrder.slice(0,8).map(p=>`${escH(p.name)} (${p.tier})`).join(' → ');}
+ $('topApis').innerHTML=(d.providers||[]).map(c=>`<div class="prov">
+  <span class="dot ${c.configured?'ok':''}"></span><b>${escH(c.name)}</b>
+  <span class="badge">${escH(c.tier)} · ${escH(c.type)} #${c.power_rank}</span>
+  <span class="small">${escH(c.signup_priority||'')} · ${escH(c.category||'')}</span>
+  <div class="small">${escH(c.tier_reason||c.free||'')}</div></div>`).join('');}
+$('topRefresh').onclick=loadTopApis;$('topTier').onchange=loadTopApis;
+$('routingSave').onclick=async()=>{await api('/api/routing',{method:'POST',
+ body:JSON.stringify({mode:$('routingMode').value})});loadTopApis();init();};
 const _init=init;init=async()=>{await _init();initRealtime();};
 init();
 </script></body></html>

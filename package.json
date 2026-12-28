@@ -1,11 +1,12 @@
 {
   "name": "w-agent",
-  "version": "5.0.0",
-  "description": "W Agent v5 by Muhammed Wali - uncensored agent, VPS primary (Altare 4GB), planner/subagents/memory/browser/voice",
+  "version": "5.1.0",
+  "description": "W Agent v5.1 by Muhammed Wali - uncensored agent, VPS primary (Altare 4GB), planner/subagents/memory/browser fleet/media/terminal/voice-call",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js"
+    "check": "node --check server.js && for f in lib/*.js; do node --check \"$f\" || exit 1; done",
+    "test": "node --test \"browser-tests/*.test.js\" \"realtime-tests/*.test.js\" \"fleet-tests/*.test.js\" \"media-tests/*.test.js\" \"terminal-tests/*.test.js\" \"voice-tests/*.test.js\" \"voice-call-tests/*.test.js\" \"video-tests/*.test.js\" \"reader-tests/*.test.js\""
   },
   "engines": {
     "node": ">=18"
@@ -14,6 +15,8 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@mozilla/readability": "^0.6.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/xterm": "^5.5.0",
     "archiver": "^8.0.0",
     "cheerio": "^1.2.0",
     "cron-parser": "^5.12.1",
@@ -35,6 +38,7 @@
     "zod": "^4.6.7"
   },
   "optionalDependencies": {
-    "@huggingface/transformers": "^4.4.0"
+    "@huggingface/transformers": "^4.4.0",
+    "node-pty": "^1.1.0"
   }
 }

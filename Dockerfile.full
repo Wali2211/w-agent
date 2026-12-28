@@ -1,0 +1,22 @@
+# VPS/Altare full stack: Chromium + pdf/highlight extras (~1GB+ image, 2GB+ RAM)
+# v5.1: node-pty (terminal PTY) installed explicitly in isolation;
+# --omit=optional keeps @huggingface/transformers out.
+FROM node:20-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends chromium ffmpeg python3 make g++ wget ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --omit=optional --no-audit --no-fund \
+ && npm install --no-save --no-audit --no-fund pdf-parse highlight.js \
+ && npm install --prefix /tmp/pty --no-audit --no-fund node-pty@^1.1.0 \
+ && cp -r /tmp/pty/node_modules/node-pty /app/node_modules/ \
+ && { chmod +x /app/node_modules/node-pty/prebuilds/*/spawn-helper 2>/dev/null || true; }
+COPY server.js catalog.json ./
+COPY lib ./lib
+COPY public ./public
+COPY docs ./docs
+ENV NODE_ENV=production PORT=3000 WORKSPACE_DIR=/data CHROMIUM_PATH=/usr/bin/chromium
+VOLUME ["/data"]
+EXPOSE 3000
+HEALTHCHECK CMD wget -qO- http://127.0.0.1:3000/healthz || exit 1
+CMD ["node","server.js"]

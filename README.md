@@ -1,16 +1,22 @@
-# W Agent v5 by Muhammed Wali
+# W Agent v5.1 by Muhammed Wali
 
 Private, mobile-first, **uncensored-first** task agent. **VPS-first**
 (Altare 4GB primary, always-on Docker stack); Render free is only a sleeping
 fallback. Default model chain is abliterated/uncensored providers only —
 filtered providers (OpenRouter/Groq) stay quarantined unless `ALLOW_FILTERED=1`.
 
-**v5.0.0 at a glance (verified by boot + tests, see below):**
-110-feature checklist (**86 done / 16 partial / 8 external** — `GET /api/features`),
-**100 tools**, **166-entry catalog** (`catalog.json`: 62 LLM, 15 search, 13 browser,
-13 image, 14 video, 10 voice-STT, 13 voice-TTS, 8 embeddings, 8 hosting,
-5 database, 5 domain), real Chromium browser + adblock, realtime WebSockets,
-voice STT/TTS routing, per-chat isolation, Docker VPS stack.
+**v5.1.0 at a glance (verified by boot + tests, see below):**
+119-feature checklist (**89 done / 22 partial / 8 external** — `GET /api/features`),
+**157 tools**, **172-entry catalog** (`catalog.json` v4.3.1: 63 LLM, 15 search,
+13 browser, 13 image, 15 video, 10 voice-STT, 13 voice-TTS, 8 embeddings,
+8 hosting, 5 database, 5 domain, 4 tool; tiers **S=12 / A=55 / B=105**),
+real Chromium browser + adblock, **browser fleet** (parallel tasks, takeover
+live view), **media studio + film DSL**, **own terminal** (xterm, takeover/
+handback), **live voice call** (mute/PTT/timer/transcript) + local voice,
+defensive security agent, realtime WebSockets, per-chat isolation, Docker
+VPS stack. Routing is **power-first S/A/B with S-credit preservation**
+(trivial work → A workhorse first; substantive → S first), with a
+**cheapest-surface** toggle (Top APIs tab / `POST /api/routing`).
 
 ## Install — VPS first (Altare)
 
@@ -38,8 +44,12 @@ backups: `scripts/backup.sh` / `scripts/restore.sh`.
 | `monitoring` / `full` | + `uptime-kuma` | 8GB |
 | `worker` | `chat-worker` (per-chat worker template) | as needed |
 | `gpu` | `ollama` (local abliterated models; needs a GPU host) | GPU box |
+| `media-cpu` | `rembg` (CPU background removal) | 4GB (stop browser-worker first) |
+| `media-gpu` | `comfyui` (image/video generation) | GPU box only |
 
-`Dockerfile` builds Node 20 + Chromium + fonts (slim variant:
+`Dockerfile` builds Node 20 + Chromium + ffmpeg + fonts, with **node-pty
+installed explicitly in a builder stage** (terminal PTY; slim builds skip it
+and use pipe fallback) while `--omit=optional` keeps transformers out (slim variant:
 `--build-arg WITH_CHROMIUM=false` for 512MB hosts — browser-lite only there).
 Render fallback: `render.yaml` (runtime: node, `npm ci --omit=dev
 --omit=optional`, health `/healthz`, auto-deploy). Render free sleeps,
@@ -69,12 +79,12 @@ boot stays light (~70MB RSS in mock boot).
 - **Memory**: long-term notes + MiniSearch/fuse recall, scoped per chat;
   optional local embeddings (transformers.js, partial — see size note).
   Cloud DB persistence (Upstash/Turso/Neon/Supabase/Mongo) — see below.
-- **Catalog/router**: 166 legitimate providers (search/filter in Catalog tab,
+- **Catalog/router**: 172 legitimate providers (search/filter in Catalog tab,
   one-tap add YOUR key to the AES-256-GCM vault, keyless providers
   auto-routed). Honest count: 1,000 legitimate free uncensored API keys do
   not exist; "1,636" is HF uncensored *models*, not keys. No mass accounts,
   key farming, or leaked/shared keys. Research: `docs/API_CATALOG_RESEARCH.md`,
-  signup queue: `docs/RESOURCES.md`.
+  signup queue: `docs/TOP_APIS.md` (S/A only; B demoted).
 - **Connectors/plugins**: connect any account + plugin system — see below.
 
 ## Browser (`lib/browser.js`, `docs/BROWSER.md`)
@@ -97,34 +107,65 @@ cross-instance delivery. Browser client served at `/realtime-client.js`
 (`WRealtime`). Chat/task events stream over sockets alongside SSE.
 Tests: `node --test "realtime-tests/*.test.js"` (8/8).
 
-## Voice (`docs/VOICE.md`)
-STT order: Groq Whisper → Deepgram Nova-3 → browser SpeechRecognition.
-TTS order: Deepgram Aura-2 → Cartesia Sonic → ElevenLabs → browser
-speechSynthesis. `GET /api/voice/status`, `POST /api/voice/tts`,
-`POST /api/voice/stt`. Honest note: Pollinations audio is **not** keyless
-(key + balance required); the voice layer itself is provider-filtered —
-the LLM brain stays uncensored. Real-time voice conversation is external
-(not built).
+## Voice + live call (`docs/VOICE.md`, `docs/VOICE_CALL.md`)
+STT order: local Whisper (if `WHISPER_BASE_URL`) → Groq Whisper → Deepgram
+Nova-3 → browser. TTS order: local Kokoro/Piper (if configured, no filter/
+quota) → Deepgram Aura-2 → Cartesia → ElevenLabs → browser.
+`GET /api/voice/status`, `POST /api/voice/tts`, `POST /api/voice/stt`.
+**Call tab**: live in-app voice call over WebSocket (`/api/voice/call`,
+client at `/voice-call-client.js`) with mute/unmute, push-to-talk, timer and
+transcript — not a PSTN/phone call; tab stays open, HTTPS mic required.
+Honest note: Pollinations audio is **not** keyless (key + balance required);
+hosted voice is provider-filtered — the LLM brain stays uncensored.
+
+## v5.1 surfaces (Fleet / Media / Terminal / Top APIs tabs)
+- **Fleet** (`lib/browser-fleet.js`, `docs/BROWSER_FLEET.md`): parallel
+  browser tasks under RAM-profile concurrency, pause/resume, user takeover
+  with live-frame stream + handback snapshot, encrypted per-chat sessions
+  (`FLEET_SESSION_KEY`), downloads index, metrics. 13 `browser_fleet_*` tools.
+  Needs Chromium (VPS); sensitive in-page actions fail closed.
+- **Media + Film** (`lib/media.js`, `lib/film-studio.js`,
+  `docs/MEDIA_STUDIO.md`, `docs/VIDEO_RESEARCH.md`): image/video
+  gen/edit/upscale/bg-remove across Pollinations keyless, AI Horde,
+  Cloudflare, local ComfyUI/SD-WebUI/rembg, Venice/NanoGPT paid; results in
+  the chat media folder. Film DSL → shot list/beat grid → render plan
+  (bloodshot binary if installed, else media/ffmpeg), project export.
+- **Terminal** (`lib/terminal.js`, `docs/TERMINAL.md`): persistent per-chat
+  shell, xterm.js UI (self-hosted `/vendor/*`, snippet
+  `/terminal-client.js`), takeover freezes agent commands, destructive
+  commands need approval, env secrets stripped, cwd jailed to chat workspace.
+  PTY via node-pty in the full Docker image; pipe fallback elsewhere.
+- **Security** (`lib/security-agent.js`): defensive only — scope allowlist +
+  written-authorization gate, dry-run-default scanner hooks
+  (nmap/nuclei/trivy/gitleaks if installed), approval for active scans,
+  report generator. No exploit automation.
+- **Top APIs** (`docs/TOP_APIS.md`): S/A/B tier view + routing toggle;
+  B routes only when S/A are down/exhausted.
+- **Reader** (`lib/reader.js`, `docs/READER.md`): 10 `reader_*` tools —
+  URL readability, PDF/EPUB/DOCX/XLSX/CSV, YouTube transcripts, RSS, tables,
+  OCR/vision hooks, citations/chunking; SSRF-guarded. Uncensored 7B+ local
+  models do not fit the 4GB Altare — external endpoint or 1–3B fallback.
 
 ## Verify it yourself
 ```bash
-node --check server.js lib/browser.js lib/realtime.js
+npm run check                      # server.js + all lib/*.js
 WAGENT_MOCK=1 AGENT_PASSWORD=test PORT=3847 node server.js
-curl localhost:3847/healthz        # version 5.0.0, catalog 166, features 110, tools 100
+curl localhost:3847/healthz        # version 5.1.0, catalog 172, features 119, tools 157
 curl localhost:3847/api/features   # 401 until you POST /api/login
-node --test "browser-tests/*.test.js" "realtime-tests/*.test.js"
+npm test                           # + reader (19 tests)
 ```
 
 ## Honest limits
-- **Partial (16)**: local embeddings (optional dep), Chromium/screenshot/
-  form-submit flows (need VPS Chromium + your approval), Devin PR flow,
-  video routing + ffmpeg hooks, voice provider hooks (need keys),
-  Gmail/Drive/Calendar + Telegram/WhatsApp connectors (need your app
-  credentials), cloud-DB adapters, GPU routes (need a GPU host),
-  Docker/compose worker wiring.
+- **Partial (22)**: local embeddings (optional dep), Chromium/fleet/
+  screenshot/form-submit flows (need VPS Chromium + your approval), Devin PR
+  flow, media/film rendering (free queues slow; local engines/GPU or paid
+  keys for quality video), voice-call/local-voice provider hooks (need keys
+  or self-hosted Kokoro/Whisper), Gmail/Drive/Calendar + Telegram/WhatsApp
+  connectors (need your app credentials), cloud-DB adapters, GPU routes
+  (need a GPU host), Docker/compose worker wiring.
 - **External / not possible here (8)**: native desktop computer-use,
-  phone/Android device control, multi-user accounts/teams, real-time voice
-  conversation, a verified free uncensored video-gen API (none found),
+  phone/Android device control, multi-user accounts/teams, PSTN phone
+  calls, a verified free uncensored video-gen API (none found),
   persistent disk on free tiers, a WhatsApp ban report/appeal API (none
   exists), GPU on Altare (CPU only).
 - Free quotas are small and volatile; 27–35B abliterated models are weaker
