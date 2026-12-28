@@ -36,11 +36,29 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <select id="provider" title="Provider"></select><select id="model" title="Model"></select>
 <button id="installBtn" class="hidden">Install</button><button id="themeBtn">◐</button></header>
 <nav><button data-tab="chat" class="on">Chat</button><button data-tab="tasks">Tasks</button>
-<button data-tab="files">Files</button><button data-tab="providers">APIs</button><button data-tab="settings">Settings</button></nav>
+<button data-tab="connect">Connect</button><button data-tab="plugins">Plugins</button>
+<button data-tab="stack">Stack</button><button data-tab="files">Files</button>
+<button data-tab="providers">APIs</button><button data-tab="settings">Settings</button></nav>
+<div id="dbBanner" class="small" style="padding:6px 12px"></div>
 <main>
 <section id="tab-chat"><div id="log"></div><div id="status" class="small"></div></section>
 <section id="tab-tasks" class="hidden"><h3>Task board</h3><div id="plan"><p class="small">Give a goal in Chat — plan appears here.</p></div>
-<h3>Reminders</h3><div id="reminders" class="small">None</div></section>
+<h3>Reminders</h3><div id="reminders" class="small">None</div>
+<h3>Goals</h3><div id="goals"></div><h3>Tracking</h3><div id="tracking"></div>
+<h3>Feed</h3><div id="feed"></div><h3>Ideas</h3><div id="ideas"></div>
+<h3>Schedules</h3><div id="schedules"></div></section>
+<section id="tab-connect" class="hidden"><h3>Connect any account</h3>
+<p class="small">Tokens encrypted in server vault (AES-256-GCM). Writes need approval. OAuth needs your own app credentials in env.</p>
+<div id="connectors"></div></section>
+<section id="tab-plugins" class="hidden"><h3>Plugins</h3><div id="pluginsInstalled"></div>
+<h3>Gallery (uncensored/agent, license-checked)</h3><div id="pluginsGallery"></div>
+<h3>Install from GitHub / paste manifest</h3>
+<input id="pluginUrl" placeholder="https://github.com/owner/repo" style="width:100%">
+<p><button id="pluginInstallUrl" class="primary">Install from GitHub</button></p>
+<textarea id="pluginManifest" rows="6" style="width:100%" placeholder='{"name":"My Tool","type":"js","permissions":[],"code":"(args)=>args.x*2"}'></textarea>
+<p><button id="pluginInstallManifest">Install manifest (approval)</button></p>
+<p class="small">Types: mcp · rest · js (sandboxed, approval) · prompt/skill · theme. Permissions declared in manifest.</p></section>
+<section id="tab-stack" class="hidden"><h3>🔥 Uncensored Stack — installed stuff</h3><div id="stack"></div></section>
 <section id="tab-files" class="hidden"><h3>Workspace (ephemeral)</h3><div id="files"></div>
 <p><a href="/api/files/download"><button>⬇ Download workspace zip</button></a>
 <button id="refreshFiles">Refresh</button></p></section>
@@ -52,7 +70,10 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <label><input type="checkbox" id="tts"> Speak replies (TTS)</label>
 <p><button id="saveSettings" class="primary">Save</button> <button id="clearChat">Clear chat</button>
 <button id="logout">Logout</button></p>
-<p class="small">Shortcuts: Enter send · Shift+Enter newline · Ctrl+K focus · Ctrl+1..5 tabs</p></section>
+<p><a href="/api/export"><button>⬇ Export data (no secrets)</button></a>
+<button id="importBtn">⬆ Import</button><input id="importFile" type="file" accept=".json" class="hidden"></p>
+<div id="dbInfo" class="small"></div>
+<p class="small">Shortcuts: Enter send · Shift+Enter newline · Ctrl+K focus · Ctrl+1..8 tabs</p></section>
 </main>
 <footer><div class="row">
 <button id="mic" title="Voice input">🎤</button>
@@ -74,8 +95,8 @@ $('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();a
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function showTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
- ['chat','tasks','files','providers','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
- if(t==='files')loadFiles();}
+ ['chat','tasks','connect','plugins','stack','files','providers','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+ if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();}
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
  if(r.status===401){showLogin();throw new Error('login');}return r;}
 function showLogin(){$('login').classList.remove('hidden');$('app').classList.add('hidden');}
@@ -94,7 +115,7 @@ async function init(){const r=await fetch('/api/providers');
  providers.forEach(p=>{const o=document.createElement('option');o.value=p.id;
   o.textContent=(p.configured?'● ':'○ ')+p.name+(p.uncensored?' 🔥':'');ps.appendChild(o);});
  const first=providers.find(p=>p.configured);if(first)ps.value=first.id;
- syncModels();renderProvs();renderHistory();}
+ syncModels();renderProvs();renderHistory();loadDb();}
 function syncModels(){const p=providers.find(x=>x.id===$('provider').value);
  $('model').innerHTML='';(p?p.models:[]).forEach(m=>{const o=document.createElement('option');
  o.value=m;o.textContent=m;$('model').appendChild(o);});}
@@ -112,10 +133,82 @@ function addMsg(role,text,meta){const d=document.createElement('div');d.classNam
  $('log').appendChild(d);d.scrollIntoView({behavior:'smooth'});return d;}
 function renderHistory(){$('log').innerHTML='';
  history.forEach(m=>addMsg(m.role,typeof m.content==='string'?m.content:'[image]'));}
+async function loadDb(){try{const r=await api('/api/db');const d=await r.json();
+ $('dbBanner').textContent=(d.db.kind==='local'?'⚠ ':'☁ ')+'DB: '+d.db.name+(d.db.ok?' ✓':' ✗ '+(d.db.error||''));
+ $('dbInfo').textContent='Cloud DB: '+JSON.stringify(d.db);}catch{}}
+async function loadState(){const r=await api('/api/state');const d=await r.json();
+ const list=(id,arr,f)=>$(id).innerHTML=arr.map(f).join('')||'<p class="small">None yet — ask agent to add.</p>';
+ list('goals',d.goals,g=>`<div class="todo">🎯 ${g.title} <span class="small">${g.status} ${g.progress||0}%</span></div>`);
+ list('tracking',d.tracking,t=>`<div class="todo">📌 ${t.title} <span class="small">${t.due||''}</span></div>`);
+ list('feed',d.feed,f=>`<div class="todo">📰 ${f.title}<div class="small">${(f.body||'').slice(0,200)}</div></div>`);
+ list('ideas',d.ideas,i=>`<div class="todo">💡 ${i.title}</div>`);
+ list('schedules',d.schedules,j=>`<div class="todo">⏰ ${j.text} <span class="small">every ${j.everyMinutes}m (${j.kind})</span></div>`);}
+async function loadConnectors(){const r=await api('/api/connectors');const d=await r.json();
+ $('connectors').innerHTML='';d.connectors.forEach(c=>{const div=document.createElement('div');div.className='prov';
+  div.innerHTML=`<span class="dot ${c.connected?'ok':''}"></span><b>${c.name}</b>
+   <span class="small">${c.connected?'connected via '+c.via:'not connected'} · ${c.auth} · scopes: ${c.scopes}</span>
+   <div class="small">Env: ${c.env}${c.needsAppCredentials?' · ⚠ needs your OAuth app credentials':''}</div>`;
+  (c.fields||[]).forEach(f=>{const i=document.createElement('input');
+   i.placeholder=f;i.dataset.field=f;i.style.cssText='width:100%;margin:4px 0';
+   if(/token|key|secret/i.test(f))i.type='password';div.appendChild(i);});
+  const row=document.createElement('div');
+  if(c.oauthReady){const b=document.createElement('button');b.className='primary';b.textContent='Connect OAuth';
+   b.onclick=()=>location.href='/api/oauth/'+c.id;row.appendChild(b);}
+  if(c.fields&&c.fields.length){const b=document.createElement('button');b.textContent='Save to vault';
+   b.onclick=async()=>{const body={};div.querySelectorAll('input').forEach(i=>body[i.dataset.field]=i.value);
+    await api('/api/connect/'+c.id,{method:'POST',body:JSON.stringify(body)});loadConnectors();};
+   row.appendChild(b);}
+  if(c.connected){const b=document.createElement('button');b.textContent='Disconnect';
+   b.onclick=async()=>{await api('/api/connect/'+c.id,{method:'DELETE'});loadConnectors();};
+   row.appendChild(b);}
+  div.appendChild(row);$('connectors').appendChild(div);});}
+async function loadPlugins(){const r=await api('/api/plugins');const d=await r.json();
+ $('pluginsInstalled').innerHTML=d.installed.map(pl=>
+  `<div class="prov"><span class="dot ${pl.enabled?'ok':''}"></span><b>${pl.name}</b>
+   <span class="badge">${pl.type}</span> <span class="small">v${pl.version} · ${pl.license} · perms: ${(pl.permissions||[]).join(', ')||'none'}</span>
+   <div><button onclick="pluginAction('${pl.id}','toggle')">${pl.enabled?'Disable':'Enable'}</button>
+   <button onclick="pluginAction('${pl.id}','remove')">Remove</button></div></div>`).join('')
+  ||'<p class="small">No plugins installed.</p>';
+ $('pluginsGallery').innerHTML=d.gallery.map(g=>
+  `<div class="prov"><b>${g.name}</b> <span class="badge">${g.type}</span>
+   <span class="small">${g.version} · ${g.license}</span><div class="small">${g.desc}</div>
+   <div class="small">${g.repo||''}</div>
+   <button onclick="installGallery('${g.id}')">Install</button></div>`).join('');}
+window.pluginAction=async(id,action)=>{await api('/api/plugins/'+id,{method:'POST',body:JSON.stringify({action})});loadPlugins();};
+window.installGallery=async(id)=>{if(!confirm('Install plugin? Check permissions in gallery.'))return;
+ await api('/api/plugins/install',{method:'POST',body:JSON.stringify({galleryId:id})});loadPlugins();};
+$('pluginInstallUrl').onclick=async()=>{if(!confirm('Install plugin from GitHub? It may add MCP/REST tools.'))return;
+ const r=await api('/api/plugins/install',{method:'POST',body:JSON.stringify({githubUrl:$('pluginUrl').value})});
+ const d=await r.json();alert(d.ok?'Installed '+d.plugin.name:d.error);loadPlugins();};
+$('pluginInstallManifest').onclick=async()=>{if(!confirm('Install this plugin manifest? JS plugins run sandboxed with approval.'))return;
+ let manifest;try{manifest=JSON.parse($('pluginManifest').value);}catch{return alert('Bad JSON');}
+ const r=await api('/api/plugins/install',{method:'POST',body:JSON.stringify({manifest})});
+ const d=await r.json();alert(d.ok?'Installed '+d.plugin.name:d.error);loadPlugins();};
+async function loadStack(){const r=await api('/api/stack');const d=await r.json();
+ $('stack').innerHTML=
+ `<div class="prov">☁ <b>DB</b> ${d.db.name} ${d.db.ok?'✓':'✗'}</div>`+
+ d.providers.map(p=>`<div class="prov"><span class="dot ${p.configured?'ok':''}"></span><b>${p.name}</b>
+  ${p.uncensored?'<span class="badge">UNCENSORED</span>':''}
+  <div class="small">${p.models.join(', ')}</div>
+  <button onclick="testProvider('${p.id}',this)">Test</button> <span class="small"></span></div>`).join('')+
+ d.connectors.map(c=>`<div class="prov"><span class="dot ${c.connected?'ok':''}"></span>🔌 <b>${c.name}</b>
+  <span class="small">${c.connected?'connected':'not connected'}</span></div>`).join('')+
+ d.plugins.map(pl=>`<div class="prov"><span class="dot ${pl.enabled?'ok':''}"></span>🧩 <b>${pl.name}</b>
+  <span class="small">${pl.type} v${pl.version} ${pl.license}</span></div>`).join('')+
+ d.mcpServers.map(m=>`<div class="prov">🛠 MCP <b>${m.name}</b> <span class="small">${m.url}</span></div>`).join('')+
+ d.packages.map(x=>`<div class="prov">📦 <b>${x.name}</b> <span class="small">${x.version} · ${x.license}</span></div>`).join('');}
+window.testProvider=async(id,btn)=>{btn.nextElementSibling.textContent='testing…';
+ const r=await api('/api/providers/test',{method:'POST',body:JSON.stringify({provider:id})});
+ const d=await r.json();btn.nextElementSibling.textContent=d.ok?'✓ '+d.reply:'✗ '+(d.error||'');};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async()=>{const f=$('importFile').files[0];if(!f)return;
+ const data=JSON.parse(await f.text());
+ await api('/api/import',{method:'POST',body:JSON.stringify(data)});alert('Imported');};
 function toolCard(e){const d=document.createElement('div');d.className='tool';
  const title=(e.tool==='browser_open'||e.tool==='browser_search')?'🌐 Browser':e.tool;
  d.innerHTML=`<b>${title}</b> <span class="small">${JSON.stringify(e.args||{}).slice(0,160)}</span>`;
  const pre=document.createElement('pre');
+ if(e.result&&e.result.imageUrl){const img=document.createElement('img');img.src=e.result.imageUrl;img.style.cssText='max-width:100%;border-radius:10px';d.appendChild(img);}
  pre.textContent=e.result?((e.result.title?e.result.title+'\n'+(e.result.url||'')+'\n':'')+
    JSON.stringify(e.result,null,1).slice(0,3000)):'…';
  d.appendChild(pre);$('log').appendChild(d);d.scrollIntoView({behavior:'smooth'});return d;}
@@ -169,7 +262,7 @@ $('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pre
 document.addEventListener('keydown',e=>{
  if(e.ctrlKey&&e.key==='k'){e.preventDefault();$('input').focus();}
  if(e.ctrlKey&&['1','2','3','4','5'].includes(e.key))
-  showTab(['chat','tasks','files','providers','settings'][+e.key-1]);});
+  showTab(['chat','tasks','connect','plugins','stack','files','providers','settings'][+e.key-1]);});
 $('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR)return alert('Voice input not supported in this browser');
  const r=new SR();r.lang='en-NG';r.onresult=e=>{$('input').value+=e.results[0][0].transcript;};r.start();};

@@ -1,7 +1,7 @@
 {
   "name": "w-agent",
-  "version": "2.0.0",
-  "description": "W Agent v2 by Muhammed Wali - uncensored-only task agent: browser, code, files, GitHub + Render",
+  "version": "3.0.0",
+  "description": "W Agent v3 by Muhammed Wali - connect any account, plugins, cloud DB, uncensored-only agent",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

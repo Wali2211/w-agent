@@ -1,9 +1,9 @@
 'use strict';
-/* W Agent v2 by Muhammed Wali — uncensored-only agent. Zero npm deps.
+/* W Agent v3 by Muhammed Wali — uncensored-only agent. Zero npm deps.
    Browser = fetch+readability+search (512MB Render free cannot run Chromium
    reliably; Playwright+sparticuz evaluated and rejected: ~150MB+ RAM spike,
    cold-start blowup, crash risk next to agent loop). */
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),
+const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),vm=require('vm'),
       {execFile}=require('child_process'),os=require('os');
 const PORT=process.env.PORT||3000, PASSWORD=process.env.AGENT_PASSWORD||'';
 const SECRET=process.env.SESSION_SECRET||(PASSWORD?crypto.createHash('sha256').update('w-agent:'+PASSWORD).digest('hex'):crypto.randomBytes(32).toString('hex'));
@@ -85,8 +85,226 @@ const safeWs=p=>{const f=path.resolve(WS,String(p||'').replace(/^\/+/,''));
   if(!f.startsWith(WS))throw new Error('path escapes workspace');return f;};
 
 /* ===== tools ===== */
-const GH=process.env.GITHUB_TOKEN||'',RENDER_KEY=process.env.RENDER_API_KEY||'';
-const WRITE_TOOLS=new Set(['github_create_issue','github_create_or_update_file','github_create_branch','github_create_pr','render_trigger_deploy']);
+/* ===== v3: encrypted token vault + persistent state (workspace FS;
+   ephemeral on Render free — export/import + env vars are the durable path) ===== */
+const VAULT_KEY=crypto.createHash('sha256').update('w-agent-vault:'+SECRET).digest();
+function vaultEncrypt(obj){const iv=crypto.randomBytes(12);
+  const c=crypto.createCipheriv('aes-256-gcm',VAULT_KEY,iv);
+  const enc=Buffer.concat([c.update(JSON.stringify(obj),'utf8'),c.final()]);
+  return{iv:iv.toString('base64'),tag:c.getAuthTag().toString('base64'),data:enc.toString('base64')};}
+function vaultDecrypt(v){const d=crypto.createDecipheriv('aes-256-gcm',VAULT_KEY,Buffer.from(v.iv,'base64'));
+  d.setAuthTag(Buffer.from(v.tag,'base64'));
+  return JSON.parse(Buffer.concat([d.update(Buffer.from(v.data,'base64')),d.final()]).toString());}
+const STATE_FILE=path.join(WS,'state.json'),VAULT_FILE=path.join(WS,'vault.json');
+const loadJson=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'));}catch{return d;}};
+let state=loadJson(STATE_FILE,{goals:[],tracking:[],feed:[],ideas:[],schedules:[],webhookEvents:[],plugins:[],chats:[]});
+state.plugins=state.plugins||[];state.chats=state.chats||[];
+let vault=loadJson(VAULT_FILE,{}); // id -> encrypted blob
+const saveState=()=>{fs.writeFileSync(STATE_FILE,JSON.stringify(state,null,1));dbSync();};
+const saveVault=()=>{fs.writeFileSync(VAULT_FILE,JSON.stringify(vault,null,1));dbSync();};
+const vaultGet=id=>{try{return vault[id]?vaultDecrypt(vault[id]):null;}catch{return null;}};
+const vaultSet=(id,obj)=>{vault[id]=vaultEncrypt(obj);saveVault();};
+const vaultDel=id=>{delete vault[id];saveVault();};
+const uid=()=>crypto.randomBytes(6).toString('hex');
+/* ===== v3 cloud DB persistence (zero-dep REST adapters) =====
+   Auto-detect: Upstash Redis REST > Turso libSQL HTTP > Supabase PostgREST
+   > Neon HTTP SQL > MongoDB Atlas Data API. Fallback: ephemeral local FS. */
+const DB=(()=>{const e=process.env;
+  if(e.UPSTASH_REDIS_REST_URL&&e.UPSTASH_REDIS_REST_TOKEN)return{kind:'upstash',name:'Upstash Redis'};
+  if(e.TURSO_DATABASE_URL&&e.TURSO_AUTH_TOKEN)return{kind:'turso',name:'Turso libSQL'};
+  if(e.SUPABASE_URL&&e.SUPABASE_KEY)return{kind:'supabase',name:'Supabase Postgres'};
+  if(e.NEON_DATABASE_URL||(e.DATABASE_URL||'').includes('neon.tech'))return{kind:'neon',name:'Neon Postgres'};
+  if(e.MONGODB_DATA_API_URL&&e.MONGODB_DATA_API_KEY)return{kind:'mongo',name:'MongoDB Atlas Data API'};
+  if(e.DATABASE_URL)return{kind:'unsupported',name:'DATABASE_URL (needs driver; use Neon/Supabase/Turso/Upstash REST env)'};
+  return{kind:'local',name:'Local ephemeral (WARNING: lost on restart/sleep)'};})();
+let dbStatus={...DB,ok:DB.kind==='local',lastSync:null,error:null};
+async function dbSet(key,value){const v=JSON.stringify(value);const e=process.env;
+  try{
+   if(DB.kind==='upstash'){const r=await jfetch(e.UPSTASH_REDIS_REST_URL,{method:'POST',
+     headers:{Authorization:'Bearer '+e.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},
+     body:JSON.stringify(['SET',key,v])});if(!r.ok)throw new Error('upstash '+r.status);}
+   else if(DB.kind==='turso'){const base=e.TURSO_DATABASE_URL.replace(/^libsql:/,'https:').replace(/\/$/,'');
+     const r=await jfetch(base+'/v2/pipeline',{method:'POST',
+       headers:{Authorization:'Bearer '+e.TURSO_AUTH_TOKEN,'Content-Type':'application/json'},
+       body:JSON.stringify({requests:[
+         {type:'execute',stmt:{sql:'CREATE TABLE IF NOT EXISTS w_agent_kv(k TEXT PRIMARY KEY,v TEXT)'}},
+         {type:'execute',stmt:{sql:'INSERT INTO w_agent_kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v',args:[{type:'text',value:key},{type:'text',value:v}]}},
+         {type:'close'}]})});if(!r.ok)throw new Error('turso '+r.status);}
+   else if(DB.kind==='supabase'){const r=await jfetch(e.SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/w_agent_kv',
+     {method:'POST',headers:{apikey:e.SUPABASE_KEY,Authorization:'Bearer '+e.SUPABASE_KEY,
+       'Content-Type':'application/json',Prefer:'resolution=merge-duplicates'},
+      body:JSON.stringify({k:key,v})});
+     if(!r.ok)throw new Error('supabase '+r.status+' (create table w_agent_kv(k text primary key,v text))');}
+   else if(DB.kind==='neon'){const conn=e.NEON_DATABASE_URL||e.DATABASE_URL;
+     const host=new URL(conn.replace(/^postgres(ql)?:/,'https:')).host;
+     const sql=async(q,params=[])=>{const r=await jfetch('https://'+host+'/sql',{method:'POST',
+       headers:{'Neon-Connection-String':conn,'Content-Type':'application/json'},
+       body:JSON.stringify({query:q,params})});if(!r.ok)throw new Error('neon '+r.status);return r.data;};
+     await sql('CREATE TABLE IF NOT EXISTS w_agent_kv(k TEXT PRIMARY KEY,v TEXT)');
+     await sql('INSERT INTO w_agent_kv(k,v) VALUES($1,$2) ON CONFLICT(k) DO UPDATE SET v=$2',[key,v]);}
+   else if(DB.kind==='mongo'){const r=await jfetch(e.MONGODB_DATA_API_URL.replace(/\/$/,'')+'/action/updateOne',
+     {method:'POST',headers:{'api-key':e.MONGODB_DATA_API_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({dataSource:e.MONGODB_DATA_SOURCE||'Cluster0',database:'w_agent',
+        collection:'kv',filter:{k:key},update:{$set:{k:key,v}},upsert:true})});
+     if(!r.ok)throw new Error('mongo '+r.status);}
+   else return;
+   dbStatus={...DB,ok:true,lastSync:new Date().toISOString(),error:null};
+  }catch(err){dbStatus={...DB,ok:false,lastSync:dbStatus.lastSync,error:String(err.message).slice(0,200)};}}
+async function dbGet(key){const e=process.env;try{
+   if(DB.kind==='upstash'){const r=await jfetch(e.UPSTASH_REDIS_REST_URL,{method:'POST',
+     headers:{Authorization:'Bearer '+e.UPSTASH_REDIS_REST_TOKEN,'Content-Type':'application/json'},
+     body:JSON.stringify(['GET',key])});return r.data?.result?JSON.parse(r.data.result):null;}
+   if(DB.kind==='turso'){const base=e.TURSO_DATABASE_URL.replace(/^libsql:/,'https:').replace(/\/$/,'');
+     const r=await jfetch(base+'/v2/pipeline',{method:'POST',
+       headers:{Authorization:'Bearer '+e.TURSO_AUTH_TOKEN,'Content-Type':'application/json'},
+       body:JSON.stringify({requests:[{type:'execute',stmt:{sql:'SELECT v FROM w_agent_kv WHERE k=?',
+         args:[{type:'text',value:key}]}},{type:'close'}]})});
+     const row=r.data?.results?.[0]?.response?.result?.rows?.[0]?.[0]?.value;
+     return row?JSON.parse(row):null;}
+   if(DB.kind==='supabase'){const r=await jfetch(e.SUPABASE_URL.replace(/\/$/,'')+
+     '/rest/v1/w_agent_kv?k=eq.'+encodeURIComponent(key)+'&select=v',
+     {headers:{apikey:e.SUPABASE_KEY,Authorization:'Bearer '+e.SUPABASE_KEY}});
+     return Array.isArray(r.data)&&r.data[0]?JSON.parse(r.data[0].v):null;}
+   if(DB.kind==='neon'){const conn=e.NEON_DATABASE_URL||e.DATABASE_URL;
+     const host=new URL(conn.replace(/^postgres(ql)?:/,'https:')).host;
+     const r=await jfetch('https://'+host+'/sql',{method:'POST',
+       headers:{'Neon-Connection-String':conn,'Content-Type':'application/json'},
+       body:JSON.stringify({query:'SELECT v FROM w_agent_kv WHERE k=$1',params:[key]})});
+     const row=r.data?.rows?.[0]?.v;return row?JSON.parse(row):null;}
+   if(DB.kind==='mongo'){const r=await jfetch(e.MONGODB_DATA_API_URL.replace(/\/$/,'')+'/action/findOne',
+     {method:'POST',headers:{'api-key':e.MONGODB_DATA_API_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({dataSource:e.MONGODB_DATA_SOURCE||'Cluster0',database:'w_agent',
+        collection:'kv',filter:{k:key}})});
+     return r.data?.document?.v?JSON.parse(r.data.document.v):null;}
+  }catch(err){dbStatus={...DB,ok:false,error:String(err.message).slice(0,200)};}
+  return null;}
+async function dbLoad(){if(DB.kind==='local'||DB.kind==='unsupported')return;
+  const[st,va,mem]=await Promise.all([dbGet('wagent:state'),dbGet('wagent:vault'),dbGet('wagent:memory')]);
+  if(st)state={...state,...st};if(va)vault=va;
+  if(mem?.text)fs.writeFileSync(path.join(WS,'memory.md'),mem.text);
+  dbStatus.ok=true;dbStatus.lastSync=new Date().toISOString();}
+const dbSync=()=>{dbSet('wagent:state',state);dbSet('wagent:vault',vault);};
+const GH=()=>vaultGet('github')?.token||vaultGet('github')?.access_token||process.env.GITHUB_TOKEN||'';
+const RENDER_KEY=()=>vaultGet('render')?.apiKey||process.env.RENDER_API_KEY||'';
+/* ===== v3 connector catalog: connect ANY account ===== */
+const OAUTH={
+ github:{auth:'https://github.com/login/oauth/authorize',token:'https://github.com/login/oauth/access_token',
+   id:process.env.GITHUB_OAUTH_CLIENT_ID,secret:process.env.GITHUB_OAUTH_CLIENT_SECRET,scope:'repo read:user'},
+ google:{auth:'https://accounts.google.com/o/oauth2/v2/auth',token:'https://oauth2.googleapis.com/token',
+   id:process.env.GOOGLE_CLIENT_ID,secret:process.env.GOOGLE_CLIENT_SECRET,
+   scope:'openid email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/calendar.readonly',
+   extra:{access_type:'offline',prompt:'consent'}},
+ discord:{auth:'https://discord.com/oauth2/authorize',token:'https://discord.com/api/oauth2/token',
+   id:process.env.DISCORD_CLIENT_ID,secret:process.env.DISCORD_CLIENT_SECRET,scope:'identify guilds'},
+ spotify:{auth:'https://accounts.spotify.com/authorize',token:'https://accounts.spotify.com/api/token',
+   id:process.env.SPOTIFY_CLIENT_ID,secret:process.env.SPOTIFY_CLIENT_SECRET,scope:'user-read-private playlist-read-private'},
+ notion:{auth:'https://api.notion.com/v1/oauth/authorize',token:'https://api.notion.com/v1/oauth/token',
+   id:process.env.NOTION_CLIENT_ID,secret:process.env.NOTION_CLIENT_SECRET,scope:'',extra:{owner:'user'}},
+ x:{auth:'https://twitter.com/i/oauth2/authorize',token:'https://api.twitter.com/2/oauth2/token',
+   id:process.env.X_CLIENT_ID,secret:process.env.X_CLIENT_SECRET,scope:'tweet.read users.read offline.access',pkce:true},
+ meta:{auth:'https://www.facebook.com/v21.0/dialog/oauth',token:'https://graph.facebook.com/v21.0/oauth/access_token',
+   id:process.env.META_APP_ID,secret:process.env.META_APP_SECRET,scope:'public_profile,pages_read_engagement,instagram_basic'},
+};
+const CONNECTORS=[
+ {id:'github',name:'GitHub',auth:'oauth-or-token',scopes:'repo, issues, PRs',env:'GITHUB_TOKEN or GITHUB_OAUTH_CLIENT_ID/SECRET',fields:['token']},
+ {id:'google',name:'Google (Gmail/Drive/Calendar)',auth:'oauth',scopes:'gmail.readonly drive.readonly calendar.readonly',env:'GOOGLE_CLIENT_ID/SECRET',fields:[]},
+ {id:'render',name:'Render',auth:'api-key',scopes:'services, deploys, logs',env:'RENDER_API_KEY',fields:['apiKey']},
+ {id:'telegram',name:'Telegram Bot',auth:'bot-token',scopes:'send/read updates',env:'TELEGRAM_BOT_TOKEN',fields:['botToken','chatId']},
+ {id:'discord',name:'Discord',auth:'oauth-or-bot',scopes:'identify guilds / bot',env:'DISCORD_CLIENT_ID/SECRET or bot token',fields:['botToken']},
+ {id:'whatsapp',name:'WhatsApp Cloud API',auth:'api-key',scopes:'send messages (Meta app)',env:'WHATSAPP_TOKEN + PHONE_NUMBER_ID',fields:['token','phoneNumberId']},
+ {id:'meta',name:'Instagram / Facebook Graph',auth:'oauth',scopes:'pages, instagram_basic',env:'META_APP_ID/SECRET',fields:['accessToken']},
+ {id:'x',name:'X (Twitter)',auth:'oauth-pkce',scopes:'tweet.read users.read',env:'X_CLIENT_ID/SECRET',fields:['bearerToken']},
+ {id:'spotify',name:'Spotify',auth:'oauth',scopes:'profile, playlists',env:'SPOTIFY_CLIENT_ID/SECRET',fields:[]},
+ {id:'notion',name:'Notion',auth:'oauth-or-token',scopes:'pages, databases',env:'NOTION_CLIENT_ID/SECRET or integration token',fields:['token']},
+ {id:'rest',name:'Generic REST / OpenAPI',auth:'api-key',scopes:'any API you add',env:'—',fields:['name','baseUrl','apiKey','headerName']},
+ {id:'mcp',name:'Generic MCP Server',auth:'url',scopes:'streamable-HTTP MCP tools',env:'—',fields:['name','url','apiKey']},
+ {id:'webhook',name:'Webhook Receiver',auth:'secret',scopes:'inbound events → feed',env:'—',fields:['name']},
+];
+function connectorStatus(){return CONNECTORS.map(c=>{const v=vaultGet(c.id);
+  const envConnected=(c.id==='github'&&!!process.env.GITHUB_TOKEN)||(c.id==='render'&&!!process.env.RENDER_API_KEY)||
+    (c.id==='telegram'&&!!process.env.TELEGRAM_BOT_TOKEN);
+  const oauthReady=!!(OAUTH[c.id]&&OAUTH[c.id].id&&OAUTH[c.id].secret);
+  return{...c,connected:!!v||envConnected,via:v?'vault':(envConnected?'env':null),
+    oauthReady,needsAppCredentials:c.auth.includes('oauth')&&!oauthReady&&!v&&!envConnected};});}
+async function googleApi(p){const v=vaultGet('google');
+  if(!v?.access_token)return{error:'Google not connected (Connect tab; needs GOOGLE_CLIENT_ID/SECRET app)'};
+  const r=await jfetch('https://www.googleapis.com'+p,{headers:{Authorization:'Bearer '+v.access_token}});
+  return r.ok?r.data:{error:'Google '+r.status,detail:esc(JSON.stringify(r.data),500)};}
+async function mcpCall(server,method,params={}){ // streamable-HTTP MCP client (JSON-RPC)
+  const headers={'Content-Type':'application/json',Accept:'application/json, text/event-stream'};
+  if(server.apiKey)headers.Authorization='Bearer '+server.apiKey;
+  const rpc=async(body,extra={})=>{const r=await fetch(server.url,{method:'POST',
+      headers:{...headers,...extra},body:JSON.stringify(body)});
+    const sid=r.headers.get('mcp-session-id');const txt=await r.text();
+    let data;const line=txt.split('\n').find(l=>l.startsWith('data:'));
+    try{data=JSON.parse(line?line.slice(5):txt);}catch{data={raw:esc(txt,500)};}
+    return{status:r.status,sid,data};};
+  const init=await rpc({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',
+    capabilities:{},clientInfo:{name:'W Agent',version:'3.0.0'}}});
+  const extra=init.sid?{'Mcp-Session-Id':init.sid}:{};
+  await rpc({jsonrpc:'2.0',method:'notifications/initialized'},extra).catch(()=>{});
+  const out=await rpc({jsonrpc:'2.0',id:2,method,params},extra);
+  return out.data?.result??out.data?.error??out.data;}
+const mcpServers=()=>vaultGet('mcp')?.servers||[];
+const restApis=()=>vaultGet('rest')?.apis||[];
+/* ===== v3 plugins ===== */
+const PLUGIN_GALLERY=[
+ {id:'github-mcp',name:'GitHub MCP (official)',type:'mcp',version:'hosted',license:'MIT',
+  repo:'https://github.com/github/github-mcp-server',permissions:['github:read','github:write(approval)'],
+  config:{name:'github-mcp',url:'https://api.githubcopilot.com/mcp/'},desc:'Repos/issues/PRs/Actions via hosted MCP; needs GitHub token as MCP key'},
+ {id:'context7-mcp',name:'Context7 Docs MCP',type:'mcp',version:'hosted',license:'MIT',
+  repo:'https://github.com/upstash/context7',permissions:['web:read'],
+  config:{name:'context7',url:'https://mcp.context7.com/mcp'},desc:'Up-to-date library docs for coding'},
+ {id:'mcp-reference',name:'MCP Reference Servers',type:'mcp',version:'repo',license:'Apache-2.0/MIT',
+  repo:'https://github.com/modelcontextprotocol/servers',permissions:['varies'],
+  config:null,desc:'Fetch/Filesystem/Memory/Git/Time/Sequential-Thinking; stdio — run on VPS, add URL here'},
+ {id:'pollinations-image',name:'Pollinations Image (free)',type:'rest',version:'classic',license:'MIT',
+  repo:'https://github.com/pollinations/pollinations',permissions:['web:read'],
+  config:null,desc:'Built-in image_generate tool, keyless ~1/45s'},
+ {id:'sequential-thinking',name:'Sequential Thinking Skill',type:'prompt',version:'1.0',license:'MIT/Apache-2.0',
+  repo:'https://github.com/modelcontextprotocol/servers',permissions:[],
+  prompt:'For hard problems: think step by step, number thoughts, revise when wrong, branch alternatives, then verify before answering.',
+  desc:'Prompt/skill pack: structured reasoning'},
+ {id:'deep-research-skill',name:'Deep Research Skill',type:'prompt',version:'1.0',license:'MIT',
+  repo:'https://github.com/ateymoori/awesome-ai-agent-tools',permissions:['web:read'],
+  prompt:'Research mode: search multiple angles, open primary sources, date every claim, mark unverified, rank options, end with recommendation + limits.',
+  desc:'Prompt/skill pack: sourced research workflow'},
+ {id:'neon-theme',name:'Neon Revenge Theme',type:'theme',version:'1.0',license:'MIT',
+  repo:'https://github.com/Wali2211/w-agent',permissions:[],config:{accent:'#ff2e63'},
+  desc:'Crimson accent theme'},
+];
+function pluginValidate(m){if(!m||!m.name||!m.type)throw new Error('manifest needs name+type');
+  if(!['mcp','rest','js','prompt','theme'].includes(m.type))throw new Error('bad plugin type '+m.type);
+  return{id:m.id||uid(),name:String(m.name).slice(0,80),type:m.type,version:m.version||'0.1',
+    license:m.license||'unknown',repo:m.repo||'',desc:m.desc||'',
+    permissions:Array.isArray(m.permissions)?m.permissions.slice(0,10):[],
+    config:m.config||null,prompt:m.prompt||'',code:m.type==='js'?String(m.code||'').slice(0,20000):'',
+    enabled:true,installedAt:Date.now()};}
+function pluginInstall(m){const pl=pluginValidate(m);
+  state.plugins=state.plugins.filter(x=>x.id!==pl.id);state.plugins.push(pl);
+  if(pl.type==='mcp'&&pl.config?.url){const cur=vaultGet('mcp')||{servers:[]};
+    cur.servers=cur.servers.filter(x=>x.name!==pl.config.name);
+    cur.servers.push({name:pl.config.name,url:pl.config.url,apiKey:pl.config.apiKey||''});
+    vaultSet('mcp',cur);}
+  if(pl.type==='rest'&&pl.config?.baseUrl){const cur=vaultGet('rest')||{apis:[]};
+    cur.apis=cur.apis.filter(x=>x.name!==pl.config.name);
+    cur.apis.push(pl.config);vaultSet('rest',cur);}
+  saveState();return pl;}
+async function pluginFromGithub(url){const m=String(url).match(/github\.com\/([\w.-]+)\/([\w.-]+)/);
+  if(!m)throw new Error('not a GitHub repo URL');
+  for(const f of['w-agent-plugin.json','plugin.json','manifest.json']){
+    const r=await jfetch(`https://raw.githubusercontent.com/${m[1]}/${m[2]}/HEAD/${f}`,{},10000);
+    if(r.ok&&typeof r.data==='object')return{...r.data,repo:url};}
+  throw new Error('no w-agent-plugin.json/plugin.json/manifest.json in repo root — paste manifest instead');}
+function runJsPlugin(pl,args){ // sandboxed: no require/process/fs/network globals
+  const sandbox={args,console:{log:()=>{}},Math,JSON,Date};
+  vm.createContext(sandbox);
+  const out=vm.runInContext('"use strict";const run=('+pl.code+');run(args);',
+    sandbox,{timeout:5000});
+  return{plugin:pl.name,result:esc(JSON.stringify(out??null),4000)};}
+const WRITE_TOOLS=new Set(['github_create_issue','github_create_or_update_file','github_create_branch','github_create_pr','render_trigger_deploy','telegram_send','whatsapp_send','mcp_call','plugin_run']);
+const needsApprovalTool=(name,args={})=>WRITE_TOOLS.has(name)||
+  (name==='rest_request'&&String(args.method||'GET').toUpperCase()!=='GET');
 const CODE_TOOLS=new Set(['run_code','shell_lite']);
 const T=(name,desc,props={},req=[])=>({name,desc,params:{type:'object',properties:props,required:req}});
 const S={type:'string'};
@@ -115,6 +333,33 @@ const TOOLS=[
  T('render_list_deploys','List deploys',{service_id:S},['service_id']),
  T('render_get_logs','Render logs best-effort',{service_id:S,owner_id:S},['service_id']),
  T('render_trigger_deploy','WRITE trigger deploy (approval)',{service_id:S},['service_id']),
+ T('connector_list','List all connectors + connection status'),
+ T('rest_request','Call a connected generic REST API (non-GET needs approval)',{api:S,method:S,path:S,body:{type:'object'}},['api','path']),
+ T('mcp_list_tools','List tools of a connected MCP server',{server:S},['server']),
+ T('mcp_call','Call MCP tool (approval)',{server:S,tool:S,args:{type:'object'}},['server','tool']),
+ T('telegram_send','WRITE send Telegram message (approval)',{chat_id:S,text:S},['text']),
+ T('telegram_get_updates','Read Telegram bot updates'),
+ T('whatsapp_send','WRITE send WhatsApp Cloud message (approval)',{to:S,text:S},['to','text']),
+ T('gmail_search','Search Gmail (Google connected)',{query:S},['query']),
+ T('drive_list','List Drive files (Google connected)',{query:S}),
+ T('calendar_list','List upcoming Calendar events (Google connected)'),
+ T('goal_add','Add a goal to goals board',{title:S,detail:S},['title']),
+ T('goal_list','List goals'),
+ T('goal_update','Update goal status/progress',{id:S,status:S,progress:{type:'number'}},['id']),
+ T('tracking_add','Track a commitment/delivery/reminder item',{title:S,due:S},['title']),
+ T('tracking_list','List tracked items'),
+ T('feed_add','Add item to personal feed',{title:S,body:S},['title']),
+ T('feed_list','List feed items'),
+ T('idea_add','Save an idea',{title:S,body:S},['title']),
+ T('idea_list','List ideas'),
+ T('schedule_add','Schedule recurring job: remind or run agent prompt (fires while server awake)',{text:S,every_minutes:{type:'number'},kind:{type:'string',enum:['remind','prompt']}},['text','every_minutes']),
+ T('schedule_list','List scheduled jobs'),
+ T('memory_search','Search memory notes',{query:S},['query']),
+ T('image_generate','Generate image via free Pollinations classic (1/45s/IP)',{prompt:S},['prompt']),
+ T('subagent_spawn','Run parallel sub-agents on different uncensored providers, merge results',{tasks:{type:'array',items:{type:'object',properties:{label:S,prompt:S}}}},['tasks']),
+ T('plugin_list','List installed plugins + gallery'),
+ T('plugin_run','Run JS plugin (approval, sandboxed)',{id:S,args:{type:'object'}},['id']),
+ T('db_status','Cloud DB persistence status'),
  T('calculator','Arithmetic',{expression:S},['expression']),
  T('current_time','Current time Lagos+UTC'),
 ];
@@ -122,14 +367,14 @@ const openAiTools=TOOLS.map(t=>({type:'function',function:{name:t.name,descripti
 let lastLinks=[],reminders=[];
 const codeApprovedSessions=new Set();
 
-async function gh(p,o={}){if(!GH)return{error:'GITHUB_TOKEN not set'};
+async function gh(p,o={}){if(!GH())return{error:'GitHub not connected (Connect tab or GITHUB_TOKEN)'};
   const r=await jfetch('https://api.github.com'+p,{method:o.method||'GET',
-   headers:{Authorization:'Bearer '+GH,Accept:'application/vnd.github+json','User-Agent':'W-Agent','Content-Type':'application/json'},
+   headers:{Authorization:'Bearer '+GH(),Accept:'application/vnd.github+json','User-Agent':'W-Agent','Content-Type':'application/json'},
    body:o.body?JSON.stringify(o.body):undefined});
   return r.ok?r.data:{error:'GitHub '+r.status,detail:esc(JSON.stringify(r.data),600)};}
-async function render(p,o={}){if(!RENDER_KEY)return{error:'RENDER_API_KEY not set'};
+async function render(p,o={}){if(!RENDER_KEY())return{error:'Render not connected (Connect tab or RENDER_API_KEY)'};
   const r=await jfetch('https://api.render.com/v1'+p,{method:o.method||'GET',
-   headers:{Authorization:'Bearer '+RENDER_KEY,Accept:'application/json','Content-Type':'application/json'},
+   headers:{Authorization:'Bearer '+RENDER_KEY(),Accept:'application/json','Content-Type':'application/json'},
    body:o.body?JSON.stringify(o.body):undefined});
   return r.ok?r.data:{error:'Render '+r.status,detail:esc(JSON.stringify(r.data),600)};}
 
@@ -231,6 +476,86 @@ async function runTool(name,a={},ctx={}){try{switch(name){
     if(a.owner_id)q.set('ownerId',a.owner_id);const d=await render('/logs?'+q);
     return d.logs?{logs:esc(d.logs.map(l=>l.message).join('\n'),8000)}:d;}
   case 'render_trigger_deploy':return render(`/services/${encodeURIComponent(a.service_id)}/deploys`,{method:'POST',body:{}});
+  case 'connector_list':return{connectors:connectorStatus()};
+  case 'rest_request':{const api=restApis().find(x=>x.name===a.api)||restApis()[0];
+    if(!api)return{error:'no REST API connected (Connect tab)'};
+    const u=guardUrl(api.baseUrl.replace(/\/$/,'')+'/'+String(a.path).replace(/^\//,''));
+    const headers={'Content-Type':'application/json'};
+    if(api.apiKey)headers[api.headerName||'Authorization']=
+      (api.headerName?'':'Bearer ')+api.apiKey;
+    const r=await jfetch(u.toString(),{method:String(a.method||'GET').toUpperCase(),headers,
+      body:a.body?JSON.stringify(a.body):undefined});
+    return{api:api.name,status:r.status,data:typeof r.data==='string'?esc(r.data,4000):r.data};}
+  case 'mcp_list_tools':{const srv=mcpServers().find(x=>x.name===a.server)||mcpServers()[0];
+    if(!srv)return{error:'no MCP server connected (Connect tab)'};
+    return{server:srv.name,tools:await mcpCall(srv,'tools/list')};}
+  case 'mcp_call':{const srv=mcpServers().find(x=>x.name===a.server)||mcpServers()[0];
+    if(!srv)return{error:'no MCP server connected'};
+    return{server:srv.name,result:await mcpCall(srv,'tools/call',{name:a.tool,arguments:a.args||{}})};}
+  case 'telegram_send':{const v=vaultGet('telegram');const tok=v?.botToken||process.env.TELEGRAM_BOT_TOKEN;
+    if(!tok)return{error:'Telegram not connected'};
+    const r=await jfetch(`https://api.telegram.org/bot${tok}/sendMessage`,{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({chat_id:a.chat_id||v?.chatId,text:String(a.text).slice(0,4000)})});
+    return r.ok?{sent:true}:r.data;}
+  case 'telegram_get_updates':{const v=vaultGet('telegram');const tok=v?.botToken||process.env.TELEGRAM_BOT_TOKEN;
+    if(!tok)return{error:'Telegram not connected'};
+    const r=await jfetch(`https://api.telegram.org/bot${tok}/getUpdates?limit=10`);
+    return r.ok?{updates:(r.data.result||[]).map(u=>({chat:u.message?.chat?.id,
+      from:u.message?.from?.username,text:u.message?.text}))}:r.data;}
+  case 'whatsapp_send':{const v=vaultGet('whatsapp');
+    if(!v?.token||!v?.phoneNumberId)return{error:'WhatsApp Cloud not connected'};
+    const r=await jfetch(`https://graph.facebook.com/v21.0/${v.phoneNumberId}/messages`,
+      {method:'POST',headers:{Authorization:'Bearer '+v.token,'Content-Type':'application/json'},
+       body:JSON.stringify({messaging_product:'whatsapp',to:a.to,type:'text',text:{body:String(a.text).slice(0,4000)}})});
+    return r.ok?{sent:true}:r.data;}
+  case 'gmail_search':{const d=await googleApi('/gmail/v1/users/me/messages?maxResults=10&q='+
+      encodeURIComponent(a.query||''));return d.messages?{ids:d.messages.map(m=>m.id),total:d.resultSizeEstimate}:d;}
+  case 'drive_list':{const d=await googleApi('/drive/v3/files?pageSize=20&fields=files(id,name,mimeType,modifiedTime)'+
+      (a.query?'&q='+encodeURIComponent(a.query):''));
+    return d.files?{files:d.files}:d;}
+  case 'calendar_list':{const d=await googleApi('/calendar/v3/calendars/primary/events?maxResults=10&singleEvents=true&orderBy=startTime&timeMin='+
+      encodeURIComponent(new Date().toISOString()));
+    return d.items?{events:d.items.map(e=>({title:e.summary,start:e.start?.dateTime||e.start?.date}))}:d;}
+  case 'goal_add':{const g={id:uid(),title:String(a.title),detail:a.detail||'',status:'active',progress:0,at:Date.now()};
+    state.goals.push(g);saveState();return{goal:g};}
+  case 'goal_list':return{goals:state.goals};
+  case 'goal_update':{const g=state.goals.find(x=>x.id===a.id);if(!g)return{error:'goal not found'};
+    if(a.status)g.status=a.status;if(a.progress!=null)g.progress=a.progress;saveState();return{goal:g};}
+  case 'tracking_add':{const t={id:uid(),title:String(a.title),due:a.due||null,status:'open',at:Date.now()};
+    state.tracking.push(t);saveState();return{item:t};}
+  case 'tracking_list':return{items:state.tracking};
+  case 'feed_add':{const f={id:uid(),title:String(a.title),body:a.body||'',at:Date.now()};
+    state.feed.unshift(f);saveState();return{item:f};}
+  case 'feed_list':return{items:state.feed.slice(0,30)};
+  case 'idea_add':{const i={id:uid(),title:String(a.title),body:a.body||'',at:Date.now()};
+    state.ideas.unshift(i);saveState();return{idea:i};}
+  case 'idea_list':return{ideas:state.ideas.slice(0,30)};
+  case 'schedule_add':{const j={id:uid(),text:String(a.text),kind:a.kind||'remind',
+      everyMinutes:Math.max(1,Number(a.every_minutes)||60),next:Date.now()+(Number(a.every_minutes)||60)*60000,at:Date.now()};
+    state.schedules.push(j);saveState();return{job:j,note:'fires while server awake; Render free sleeps when idle'};}
+  case 'schedule_list':return{jobs:state.schedules};
+  case 'memory_search':{const f=path.join(WS,'memory.md');
+    if(!fs.existsSync(f))return{hits:[]};
+    const q=String(a.query||'').toLowerCase();
+    return{hits:fs.readFileSync(f,'utf8').split('\n').filter(l=>l.toLowerCase().includes(q)).slice(0,30)};}
+  case 'image_generate':{const url='https://image.pollinations.ai/prompt/'+
+      encodeURIComponent(String(a.prompt).slice(0,500))+'?width=768&height=768&nologo=true';
+    return{imageUrl:url,note:'Pollinations classic free, ~1 image/45s per IP, may carry logo'};}
+  case 'subagent_spawn':{const provs=configured();if(!provs.length)return{error:'no provider key'};
+    const tasks=(a.tasks||[]).slice(0,4);
+    const results=await Promise.all(tasks.map(async(t,i)=>{const p=provs[i%provs.length];
+      try{const m=await callModel(p,p.models[0],[{role:'system',content:DEFAULT_SYSTEM},
+        {role:'user',content:String(t.prompt)}],false,null,0.7);
+        return{label:t.label||('sub '+(i+1)),provider:p.name,reply:esc(m.content,3000)};}
+      catch(e){return{label:t.label||('sub '+(i+1)),provider:p.name,error:String(e.message).slice(0,200)};}}));
+    return{subagents:results};}
+  case 'plugin_list':return{installed:state.plugins.map(({code,...x})=>x),gallery:PLUGIN_GALLERY};
+  case 'plugin_run':{const pl=state.plugins.find(x=>x.id===a.id||x.name===a.id);
+    if(!pl)return{error:'plugin not found'};if(!pl.enabled)return{error:'plugin disabled'};
+    if(pl.type!=='js')return{error:'only js plugins run via plugin_run; mcp/rest use their tools'};
+    return runJsPlugin(pl,a.args||{});}
+  case 'db_status':return{db:dbStatus};
   case 'calculator':return calc(String(a.expression||''));
   case 'current_time':return{lagos:new Date().toLocaleString('en-GB',{timeZone:'Africa/Lagos'}),utc:new Date().toISOString()};
   default:return{error:'unknown tool '+name};
@@ -300,7 +625,7 @@ async function agentLoop(messages,prefProvider,prefModel,emit,opts={}){
       msgs.push({role:'assistant',content:msg.content||'',tool_calls:calls.map(c=>
         ({id:c.id,type:'function',function:{name:c.name,arguments:JSON.stringify(c.args)}}))});
       for(const c of calls){
-        const needsApproval=WRITE_TOOLS.has(c.name)||
+        const needsApproval=needsApprovalTool(c.name,c.args)||
           (CODE_TOOLS.has(c.name)&&!codeApprovedSessions.has(opts.sid));
         if(needsApproval){
           const token=sign({tool:c.name,args:c.args,callId:c.id,messages:msgs,
@@ -360,14 +685,15 @@ function readBody(req,limit=8e6){return new Promise((resolve,reject)=>{let d='';
 const providersPayload=()=>({providers:PROVIDERS.map(p=>({id:p.id,name:p.name,models:p.models,
   configured:!!p.key,uncensored:p.uncensored,quarantined:!!p.quarantined,free:p.free,
   signup:p.signup,caveat:p.caveat||null,health:health[p.id]||null})),
-  tools:{github:!!GH,render:!!RENDER_KEY,browser:true,code:true},defaultSystem:DEFAULT_SYSTEM});
+  tools:{github:!!GH(),render:!!RENDER_KEY(),browser:true,code:true},connectors:connectorStatus(),defaultSystem:DEFAULT_SYSTEM});
 
 const server=http.createServer(async(req,res)=>{
   const url=new URL(req.url,'http://x');
   const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',')[0].trim();
   try{
-    if(url.pathname==='/healthz')return send(res,200,{ok:true,service:'w-agent',version:'2.0.0',
-      providers:configured().map(p=>p.id),github:!!GH,render:!!RENDER_KEY});
+    if(url.pathname==='/healthz')return send(res,200,{ok:true,service:'w-agent',version:'3.0.0',
+      providers:configured().map(p=>p.id),github:!!GH(),render:!!RENDER_KEY(),
+      connectors:connectorStatus().filter(c=>c.connected).map(c=>c.id)});
     if(url.pathname==='/'&&req.method==='GET')return send(res,200,INDEX,'text/html; charset=utf-8');
     if(url.pathname==='/manifest.webmanifest')return send(res,200,MANIFEST,'application/manifest+json');
     if(url.pathname==='/sw.js')return send(res,200,SW,'text/javascript');
@@ -381,8 +707,108 @@ const server=http.createServer(async(req,res)=>{
         `wagent=${encodeURIComponent(tok)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800${process.env.NODE_ENV==='production'?'; Secure':''}`});}
     if(url.pathname==='/api/logout'&&req.method==='POST')
       return send(res,200,{ok:true},'application/json',{'Set-Cookie':'wagent=; HttpOnly; Path=/; Max-Age=0'});
+    if(url.pathname.startsWith('/hooks/')&&req.method==='POST'){
+      const v=vaultGet('webhook');
+      if(!v||req.headers['x-wagent-secret']!==v.secret)
+        return send(res,401,{error:'bad webhook secret'});
+      const b=await readBody(req);
+      state.webhookEvents.unshift({at:Date.now(),body:esc(JSON.stringify(b),2000)});
+      state.feed.unshift({id:uid(),title:'Webhook event',body:esc(JSON.stringify(b),1000),at:Date.now()});
+      saveState();return send(res,200,{ok:true});}
     if(url.pathname.startsWith('/api/')){
       const sess=session(req);if(!sess)return send(res,401,{error:'login required'});
+      if(url.pathname==='/api/connectors'&&req.method==='GET')
+        return send(res,200,{connectors:connectorStatus()});
+      if(url.pathname.startsWith('/api/connect/')&&req.method==='POST'){
+        const id=url.pathname.split('/')[3];const b=await readBody(req);
+        if(id==='rest'){const cur=vaultGet('rest')||{apis:[]};
+          cur.apis=cur.apis.filter(x=>x.name!==b.name);
+          cur.apis.push({name:b.name||'api',baseUrl:b.baseUrl,apiKey:b.apiKey||'',headerName:b.headerName||''});
+          vaultSet('rest',cur);}
+        else if(id==='mcp'){const cur=vaultGet('mcp')||{servers:[]};
+          cur.servers=cur.servers.filter(x=>x.name!==b.name);
+          cur.servers.push({name:b.name||'mcp',url:b.url,apiKey:b.apiKey||''});
+          vaultSet('mcp',cur);}
+        else if(id==='webhook'){vaultSet('webhook',{name:b.name||'hook',
+          secret:crypto.randomBytes(16).toString('hex')});}
+        else vaultSet(id,b);
+        return send(res,200,{ok:true,connectors:connectorStatus()});}
+      if(url.pathname.startsWith('/api/connect/')&&req.method==='DELETE'){
+        vaultDel(url.pathname.split('/')[3]);
+        return send(res,200,{ok:true,connectors:connectorStatus()});}
+      if(url.pathname.startsWith('/api/oauth/')&&req.method==='GET'){
+        const id=url.pathname.split('/')[3];const o=OAUTH[id];
+        if(!o||!o.id||!o.secret)return send(res,400,
+          {error:id+' OAuth app credentials not set in env (see Connect tab)'});
+        const redirect=(process.env.PUBLIC_URL||('https://'+req.headers.host))+'/api/oauth/callback';
+        const st=sign({oauth:id,exp:Date.now()+10*60*1000});
+        const q=new URLSearchParams({client_id:o.id,redirect_uri:redirect,
+          response_type:'code',scope:o.scope||'',state:st,...(o.extra||{})});
+        if(o.pkce){const ver=crypto.randomBytes(32).toString('base64url');
+          vaultSet('pkce_'+id,{verifier:ver});
+          q.set('code_challenge',crypto.createHash('sha256').update(ver).digest('base64url'));
+          q.set('code_challenge_method','S256');}
+        res.writeHead(302,{Location:o.auth+'?'+q});return res.end();}
+      if(url.pathname==='/api/oauth/callback'&&req.method==='GET'){
+        const st=verify(url.searchParams.get('state')||'');
+        if(!st||!OAUTH[st.oauth])return send(res,400,{error:'bad oauth state'});
+        const o=OAUTH[st.oauth],code=url.searchParams.get('code');
+        const redirect=(process.env.PUBLIC_URL||('https://'+req.headers.host))+'/api/oauth/callback';
+        const form=new URLSearchParams({client_id:o.id,client_secret:o.secret,code,
+          redirect_uri:redirect,grant_type:'authorization_code'});
+        if(o.pkce)form.set('code_verifier',vaultGet('pkce_'+st.oauth)?.verifier||'');
+        const r=await jfetch(o.token,{method:'POST',
+          headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},
+          body:form.toString()});
+        if(!r.ok||!r.data.access_token)
+          return send(res,502,{error:'token exchange failed',detail:esc(JSON.stringify(r.data),300)});
+        vaultSet(st.oauth,{access_token:r.data.access_token,
+          refresh_token:r.data.refresh_token||null,scope:r.data.scope||o.scope,at:Date.now()});
+        res.writeHead(302,{Location:'/#connected='+st.oauth});return res.end();}
+      if(url.pathname==='/api/state'&&req.method==='GET')
+        return send(res,200,{goals:state.goals,tracking:state.tracking,
+          feed:state.feed.slice(0,30),ideas:state.ideas.slice(0,30),schedules:state.schedules});
+      if(url.pathname==='/api/export'&&req.method==='GET')
+        return send(res,200,{state,memory:fs.existsSync(path.join(WS,'memory.md'))?
+          fs.readFileSync(path.join(WS,'memory.md'),'utf8'):'',exportedAt:new Date().toISOString(),
+          note:'secrets/vault NOT exported'},
+          'application/json',{'Content-Disposition':'attachment; filename="w-agent-export.json"'});
+      if(url.pathname==='/api/import'&&req.method==='POST'){const b=await readBody(req);
+        if(b.state){state={...state,...b.state};saveState();}
+        if(b.memory)fs.writeFileSync(path.join(WS,'memory.md'),String(b.memory));
+        return send(res,200,{ok:true});}
+      if(url.pathname==='/api/plugins'&&req.method==='GET')
+        return send(res,200,{installed:state.plugins.map(({code,...x})=>({...x,hasCode:!!code})),
+          gallery:PLUGIN_GALLERY,db:dbStatus});
+      if(url.pathname==='/api/plugins/install'&&req.method==='POST'){const b=await readBody(req);
+        const manifest=b.githubUrl?await pluginFromGithub(b.githubUrl):
+          (b.galleryId?PLUGIN_GALLERY.find(g=>g.id===b.galleryId):b.manifest);
+        if(!manifest)return send(res,400,{error:'manifest/galleryId/githubUrl required'});
+        return send(res,200,{ok:true,plugin:pluginInstall(manifest)});}
+      if(url.pathname.startsWith('/api/plugins/')&&req.method==='POST'){const b=await readBody(req);
+        const id=url.pathname.split('/')[3];const pl=state.plugins.find(x=>x.id===id);
+        if(!pl)return send(res,404,{error:'plugin not found'});
+        if(b.action==='toggle')pl.enabled=!pl.enabled;
+        if(b.action==='remove')state.plugins=state.plugins.filter(x=>x.id!==id);
+        saveState();return send(res,200,{ok:true,installed:state.plugins});}
+      if(url.pathname==='/api/db'&&req.method==='GET')return send(res,200,{db:dbStatus});
+      if(url.pathname==='/api/stack'&&req.method==='GET')
+        return send(res,200,{version:'3.0.0',db:dbStatus,
+          providers:providersPayload().providers,connectors:connectorStatus(),
+          plugins:state.plugins.map(({code,...x})=>x),gallery:PLUGIN_GALLERY,
+          mcpServers:mcpServers().map(x=>({name:x.name,url:x.url,hasKey:!!x.apiKey})),
+          restApis:restApis().map(x=>({name:x.name,baseUrl:x.baseUrl,hasKey:!!x.apiKey})),
+          packages:[{name:'node',version:process.version,license:'MIT'},
+            {name:'w-agent core (zero npm deps)',version:'3.0.0',license:'MIT'}]});
+      if(url.pathname==='/api/providers/test'&&req.method==='POST'){const b=await readBody(req);
+        const p=PROVIDERS.find(x=>x.id===b.provider);
+        if(!p)return send(res,404,{error:'provider not found'});
+        if(!p.key)return send(res,200,{ok:false,error:'no key set'});
+        try{const m=await callModel(p,p.models[0],
+          [{role:'user',content:'Reply with exactly: OK'}],false,null,0);
+          return send(res,200,{ok:true,provider:p.name,model:p.models[0],
+            reply:esc(m.content,100)});}
+        catch(e){return send(res,200,{ok:false,provider:p.name,error:String(e.message).slice(0,300)});}}
       if(url.pathname==='/api/providers')return send(res,200,providersPayload());
       if(url.pathname==='/api/files'&&req.method==='GET')
         return send(res,200,await runTool('file_list'));
@@ -396,7 +822,10 @@ const server=http.createServer(async(req,res)=>{
         const history=(Array.isArray(b.messages)?b.messages.slice(-40):[])
           .filter(m=>['user','assistant'].includes(m.role))
           .map(m=>({role:m.role,content:Array.isArray(m.content)?m.content:esc(m.content)}));
-        const msgs=[{role:'system',content:esc(b.system||DEFAULT_SYSTEM,4000)},...history];
+        const skillPrompts=state.plugins.filter(x=>x.type==='prompt'&&x.enabled)
+          .map(x=>'[Skill: '+x.name+'] '+x.prompt).join('\n');
+        const msgs=[{role:'system',content:esc((b.system||DEFAULT_SYSTEM)+
+          (skillPrompts?'\n'+skillPrompts:''),6000)},...history];
         const opts={sid:sess.sid,maxSteps:b.maxSteps,temperature:b.temperature,stream:url.pathname.endsWith('/stream')};
         if(!opts.stream){const events=[];
           const out=await agentLoop(msgs,b.provider,b.model,e=>events.push(e),opts);
@@ -410,7 +839,7 @@ const server=http.createServer(async(req,res)=>{
         return res.end();}
       if(url.pathname==='/api/approve'&&req.method==='POST'){
         const b=await readBody(req);const pend=verify(b.token||'');
-        if(!pend||(!WRITE_TOOLS.has(pend.tool)&&!CODE_TOOLS.has(pend.tool)))
+        if(!pend||(!needsApprovalTool(pend.tool,pend.args)&&!CODE_TOOLS.has(pend.tool)))
           return send(res,400,{error:'invalid or expired approval'});
         const events=[];let result;
         if(b.approved){if(CODE_TOOLS.has(pend.tool))codeApprovedSessions.add(sess.sid);
@@ -425,6 +854,20 @@ const server=http.createServer(async(req,res)=>{
       return send(res,404,{error:'not found'});}
     return send(res,404,{error:'not found'});
   }catch(e){return send(res,500,{error:String(e.message||e).slice(0,500)});}});
-if(require.main===module)server.listen(PORT,()=>console.log('W Agent v2 on '+PORT+
-  ' providers:'+(configured().map(p=>p.id).join(',')||'none')));
-module.exports={server,runTool,browserOpen,browserSearch,PROVIDERS};
+if(require.main===module)dbLoad().finally(()=>server.listen(PORT,()=>console.log('W Agent v3 on '+PORT+
+  ' providers:'+(configured().map(p=>p.id).join(',')||'none')+' db:'+DB.kind)));
+/* ===== v3 scheduler tick (cron-like; only while awake) ===== */
+async function schedulerTick(now=Date.now()){const fired=[];
+  for(const j of state.schedules){if(j.next<=now){j.next=now+j.everyMinutes*60000;
+    if(j.kind==='prompt'){try{const out=await agentLoop(
+        [{role:'system',content:DEFAULT_SYSTEM},{role:'user',content:j.text}],
+        null,null,()=>{},{sid:'scheduler',maxSteps:8});
+      state.feed.unshift({id:uid(),title:'Scheduled: '+j.text.slice(0,60),body:out.reply,at:now});}
+      catch(e){state.feed.unshift({id:uid(),title:'Scheduled failed',body:String(e.message),at:now});}}
+    else reminders.push({text:j.text,at:now});
+    fired.push(j.id);}}
+  if(fired.length)saveState();return fired;}
+if(require.main===module)setInterval(()=>schedulerTick().catch(()=>{}),30000);
+module.exports={server,runTool,browserOpen,browserSearch,PROVIDERS,
+  vaultEncrypt,vaultDecrypt,connectorStatus,mcpCall,schedulerTick,needsApprovalTool,
+  pluginInstall,pluginValidate,runJsPlugin,PLUGIN_GALLERY,dbStatus:()=>dbStatus,DB};

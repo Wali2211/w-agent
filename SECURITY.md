@@ -8,3 +8,9 @@
 - **Headers.** CSP, X-Frame-Options DENY, nosniff, no-referrer, no-store.
 - **Model risk.** Uncensored/third-party providers may log prompts; zero-log claims are provider-stated only. Never send passwords, OTPs, or banking details to the agent. Treat tool arguments proposed by the model as untrusted — read the approval card before approving.
 - **Password.** Anyone with the password + URL controls your GitHub/Render through the agent. Use a strong unique password; do not share the URL publicly.
+
+## v3 additions
+- Connector tokens: AES-256-GCM vault, key from SESSION_SECRET; export excludes secrets.
+- Plugins: install approval in UI; JS plugins vm-sandboxed (no require/process/fs/network), run approval every time; permissions declared in manifest.
+- MCP/REST writes, Telegram/WhatsApp sends: approval-gated. Webhook receiver requires secret header.
+- Cloud DB credentials are server env only; Supabase service key must never reach browser.

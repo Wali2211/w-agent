@@ -1,4 +1,73 @@
-# W Agent v2 by Muhammed Wali
+# W Agent v3 by Muhammed Wali
+
+Connect **any account**, install **plugins**, persist on a **free cloud DB**,
+run on **uncensored models only**. Mobile-first PWA, zero npm dependencies,
+sleeps on demand on Render free. Research: `docs/RESEARCH.md`.
+Free VPS hunt: `docs/FREE_VPS.md`.
+
+## Connect any account (Connect tab)
+GitHub (OAuth or PAT), Google Gmail/Drive/Calendar (OAuth, read tools),
+Render (API key), Telegram bot, Discord, WhatsApp Cloud, Instagram/Facebook
+Graph, X, Spotify, Notion, **generic REST/OpenAPI** (any API + key),
+**generic MCP server by URL** (streamable HTTP), webhook receiver
+(`POST /hooks/x` + `x-wagent-secret` header → feed).
+Tokens go in an AES-256-GCM encrypted vault (key derived from
+`SESSION_SECRET`), never to the browser. Writes/deploys/sends/MCP calls and
+non-GET REST need your approval tap. OAuth connectors need your own app
+credentials in env (e.g. `GOOGLE_CLIENT_ID/SECRET`, redirect
+`https://<your-app>/api/oauth/callback`) — UI shows "needs app credentials"
+honestly until set. Disconnect anytime in Connect tab.
+
+## Plugins (Plugins tab)
+Install from GitHub repo URL (reads `w-agent-plugin.json`/`plugin.json`/
+`manifest.json`), paste a manifest, or one-tap gallery (GitHub MCP MIT,
+Context7 MIT, MCP reference Apache-2.0/MIT, Pollinations MIT, skill packs,
+theme). Types: `mcp`, `rest`, `js` (vm-sandboxed: no require/process/fs/
+network; approval on install + every run), `prompt` skill pack (injected
+into system prompt), `theme`. Manifest declares `permissions[]` +
+`license`; enable/disable/remove in UI. Example JS manifest:
+`{"name":"Double","type":"js","license":"MIT","permissions":[],"code":"(args)=>args.x*2"}`
+
+## Cloud DB — fix ephemeral memory (pick ONE, all free, no card)
+Auto-detected from env; stores state, vault, memory, plugins, goals, chats
+metadata. UI banner warns when on local ephemeral.
+1. **Upstash Redis** (250MB, 500K cmds/mo): upstash.com → create Redis →
+   REST URL + token → `UPSTASH_REDIS_REST_URL/TOKEN`. Deleted after ~30d unused.
+2. **Turso** (5GB SQLite): turso.tech → database → URL + auth token →
+   `TURSO_DATABASE_URL` (libsql://…) + `TURSO_AUTH_TOKEN`.
+3. **Neon Postgres** (1GB/project, never paused): neon.tech → project →
+   connection string → `NEON_DATABASE_URL`.
+4. **Supabase** (500MB, pauses after 7 idle days): supabase.com → project →
+   SQL: `create table w_agent_kv(k text primary key, v text);` →
+   `SUPABASE_URL` + `SUPABASE_KEY` (service key, server only).
+5. **MongoDB Atlas** (512MB): Data API URL/key → `MONGODB_DATA_API_URL/KEY`
+   (Atlas Data API availability varies; Upstash/Turso recommended).
+
+## Uncensored Stack tab
+Everything installed/configured in one page: providers+models with status
+dots and one-tap **Test**, connectors, plugins, MCP servers, REST APIs,
+packages with versions/licenses, DB status.
+
+## Muse feature matrix
+| Muse feature | W Agent v3 |
+|---|---|
+| Chat + streaming | Full (SSE) |
+| Task mode / plans / subagents | Full (25 steps, parallel subagent_spawn) |
+| Browser + search | Partial (browser-lite; no Chromium on 512MB) |
+| Code execution / files | Full (sandbox, workspace zip) |
+| Memory + recall | Full with cloud DB; ephemeral without |
+| Connectors (GitHub/Render/Gmail…) | Full framework; OAuth needs your app creds |
+| Plugins / skills / MCP | Full |
+| Goals / tracking / feed / ideas | Full boards + tools |
+| Reminders / scheduler / cron | Partial (fires while awake; free tier sleeps) |
+| Voice in/out, image attach | Full (browser APIs, vision models) |
+| Image generation | Partial (Pollinations free ~1/45s) |
+| Approvals / safety gates | Full |
+| Export/import, PWA, themes | Full |
+| Phone device control, native apps | Not possible on web free tier |
+| Always-on background work | Needs Altare/VPS (docs/FREE_VPS.md) |
+
+---
 
 Private, mobile-first task agent. **Uncensored/abliterated models only** in the
 default chain (filtered OpenRouter/Groq are quarantined off unless
