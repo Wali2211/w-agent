@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "check": "node --check server.js && for f in lib/*.js; do node --check \"$f\" || exit 1; done",
-    "test": "node --test \"browser-tests/*.test.js\" \"realtime-tests/*.test.js\" \"fleet-tests/*.test.js\" \"media-tests/*.test.js\" \"terminal-tests/*.test.js\" \"voice-tests/*.test.js\" \"voice-call-tests/*.test.js\" \"video-tests/*.test.js\" \"reader-tests/*.test.js\""
+    "test": "node --test \"browser-tests/*.test.js\" \"realtime-tests/*.test.js\" \"fleet-tests/*.test.js\" \"media-tests/*.test.js\" \"terminal-tests/*.test.js\" \"voice-tests/*.test.js\" \"voice-call-tests/*.test.js\" \"video-tests/*.test.js\" \"reader-tests/*.test.js\" \"video2-tests/*.test.js\""
   },
   "engines": {
     "node": ">=18"

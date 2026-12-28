@@ -6,10 +6,10 @@ fallback. Default model chain is abliterated/uncensored providers only —
 filtered providers (OpenRouter/Groq) stay quarantined unless `ALLOW_FILTERED=1`.
 
 **v5.1.0 at a glance (verified by boot + tests, see below):**
-119-feature checklist (**89 done / 22 partial / 8 external** — `GET /api/features`),
-**157 tools**, **172-entry catalog** (`catalog.json` v4.3.1: 63 LLM, 15 search,
+120-feature checklist (**90 done / 22 partial / 8 external** — `GET /api/features`),
+**161 tools**, **176-entry catalog** (`catalog.json` v4.3.2: 63 LLM, 15 search,
 13 browser, 13 image, 15 video, 10 voice-STT, 13 voice-TTS, 8 embeddings,
-8 hosting, 5 database, 5 domain, 4 tool; tiers **S=12 / A=55 / B=105**),
+8 hosting, 5 database, 5 domain, 8 tool; tiers **S=12 / A=57 / B=107**),
 real Chromium browser + adblock, **browser fleet** (parallel tasks, takeover
 live view), **media studio + film DSL**, **own terminal** (xterm, takeover/
 handback), **live voice call** (mute/PTT/timer/transcript) + local voice,
@@ -144,13 +144,15 @@ hosted voice is provider-filtered — the LLM brain stays uncensored.
 - **Reader** (`lib/reader.js`, `docs/READER.md`): 10 `reader_*` tools —
   URL readability, PDF/EPUB/DOCX/XLSX/CSV, YouTube transcripts, RSS, tables,
   OCR/vision hooks, citations/chunking; SSRF-guarded. Uncensored 7B+ local
-  models do not fit the 4GB Altare — external endpoint or 1–3B fallback.
+  models do not fit the 4GB Altare — external endpoint or 1–3B fallback. Video-research dossier tools
+  (`lib/video-features.js`, `docs/VIDEO_RESEARCH_2.md`): oEmbed identity,
+  channel feed, claim/resource extraction with boundary flags.
 
 ## Verify it yourself
 ```bash
 npm run check                      # server.js + all lib/*.js
 WAGENT_MOCK=1 AGENT_PASSWORD=test PORT=3847 node server.js
-curl localhost:3847/healthz        # version 5.1.0, catalog 172, features 119, tools 157
+curl localhost:3847/healthz        # version 5.1.0, catalog 172, features 120, tools 161
 curl localhost:3847/api/features   # 401 until you POST /api/login
 npm test                           # + reader (19 tests)
 ```

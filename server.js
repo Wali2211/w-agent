@@ -1309,7 +1309,8 @@ const FEATURE_RAW=[
   'Security agent defensive scope-gated scans + report|d',
   'Film studio code-first DSL + render plan/export|p',
   'Top APIs S/A/B tier routing + cheapest-surface toggle|d',
-  'Deep reader URL/PDF/DOCX/EPUB/XLSX/YouTube/RSS/OCR/citations|d'],
+  'Deep reader URL/PDF/DOCX/EPUB/XLSX/YouTube/RSS/OCR/citations|d',
+  'Video research dossier: oEmbed/channel feed/claim extraction|d'],
   ['Missing/external','Native computer-use desktop control|x','Phone/Android device control|x',
   'Multi-user accounts/teams|x','Real-time voice conversation (PSTN/phone)|x',
   'Free uncensored video gen API (none verified)|x','Persistent disk on free tiers|x',
@@ -1364,7 +1365,7 @@ if(browserLib&&browserLib.toolDefinitions)for(const d of browserLib.toolDefiniti
 const tryLib=n=>{try{return require('./lib/'+n);}catch{return null;}};
 const fleetLib=tryLib('browser-fleet'),mediaLib=tryLib('media'),termLib=tryLib('terminal'),
  voiceCallLib=tryLib('voice-call'),voiceLocalLib=tryLib('voice-local'),
- secLib=tryLib('security-agent'),filmLib=tryLib('film-studio'),readerLib=tryLib('reader');
+ secLib=tryLib('security-agent'),filmLib=tryLib('film-studio'),readerLib=tryLib('reader'),videoFeatLib=tryLib('video-features');
 let fleetMgr=null,termMgr=null,callMgr=null,voiceLocalClient=null;
 const V51_TOOLS=new Set();
 function registerV51(name,desc,params){if(TOOLS.some(t=>t.name===name))return;
@@ -1399,6 +1400,8 @@ if(filmLib){
  registerV51('film_export','Export film project layout (AGENTS.md/scenes/shots/render-plan) into chat workspace',
   {type:'object',properties:{script:S,path:S}});}
 if(readerLib)for(const d of readerLib.TOOL_DEFINITIONS)
+ registerV51(d.function.name,d.function.description,d.function.parameters);
+if(videoFeatLib)for(const d of videoFeatLib.TOOLS)
  registerV51(d.function.name,d.function.description,d.function.parameters);
 registerV51('top_apis','Top APIs tier view: S/A/B ranked catalog (docs/TOP_APIS.md)',
  {type:'object',properties:{tier:S,type:S,limit:{type:'number'}}});
@@ -1500,6 +1503,10 @@ async function runToolV51(name,a={},ctx={}){const chatId=chatIdSafe(ctx.chatId||
   if(args.path)args.path=chatPathArg(chatId,args.path);
   try{return await readerLib.executeTool(name,args,{});}
   catch(e){return{error:String(e.message||e),code:e.code||null};}}
+ if(['video_parse_ref','video_oembed','video_dossier','video_channel_feed'].includes(name)){
+  if(!videoFeatLib)return{error:'lib/video-features.js not present'};
+  try{return await videoFeatLib.createHandlers({fetchFn:fetch})[name](a);}
+  catch(e){return{error:String(e.message||e),code:e.code||null,retryAfterSec:e.retryAfterSec||null};}}
  if(name.startsWith('film_')){if(!filmLib)return{error:'lib/film-studio.js not present'};
   try{const script=a.script||(a.path?fs.readFileSync(chatPathArg(chatId,a.path),'utf8'):null);
    if(!script)return{error:'script (DSL text) or path (chat workspace) required'};
@@ -1532,7 +1539,7 @@ async function runToolV51(name,a={},ctx={}){const chatId=chatIdSafe(ctx.chatId||
  return null;}
 function v51Status(){return{
  fleet:!!fleetLib,media:!!mediaLib,terminal:!!termLib,voiceCall:!!voiceCallLib,
- voiceLocal:!!voiceLocalLib,security:!!secLib,film:!!filmLib,reader:!!readerLib,
+ voiceLocal:!!voiceLocalLib,security:!!secLib,film:!!filmLib,reader:!!readerLib,videoFeatures:!!videoFeatLib,
  terminalPty:termMgr?termMgr.ptyAvailable():(termLib?undefined:null),
  routing:routingMode(),tools51:V51_TOOLS.size};}
 async function runToolV5(name,a={},ctx={}){const chatId=ctx.chatId||'default';
