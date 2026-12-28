@@ -1,0 +1,195 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>W Agent by Muhammed Wali</title><link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b0e1e">
+<style>
+:root{--bg:#070812;--card:#11142a;--line:#232850;--txt:#e8eaff;--mut:#9aa3d0;--acc:#00e5ff;--acc2:#ff2e63;--ok:#2ee66b;--warn:#ffb020}
+body.light{--bg:#eef0ff;--card:#fff;--line:#c9cdf5;--txt:#141736;--mut:#5a608f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt);height:100dvh;display:flex;flex-direction:column}
+header{padding:10px 14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0b0e1e,#1a0b2e)}
+body.light header{background:#fff}h1{font-size:17px;margin:0;flex:1}h1 span{color:var(--acc)}
+select,input,textarea,button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit}
+button{cursor:pointer}button.primary{background:linear-gradient(90deg,var(--acc),#7c4dff);color:#fff;border:0;font-weight:700}
+nav{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}nav button{flex:1}nav button.on{border-color:var(--acc);color:var(--acc)}
+main{flex:1;overflow:auto;padding:12px;max-width:860px;width:100%;margin:0 auto}
+.msg{margin:10px 0;padding:11px 13px;border-radius:14px;white-space:pre-wrap;word-break:break-word;line-height:1.45}
+.user{background:#1c2a5e;margin-left:12%}.assistant{background:var(--card);border:1px solid var(--line);margin-right:6%}
+.meta{font-size:11px;color:var(--mut);margin-top:6px}.tool{border:1px dashed var(--line);border-radius:12px;padding:9px;margin:8px 0;font-size:13px}
+.tool b{color:var(--acc)}.tool pre{white-space:pre-wrap;max-height:220px;overflow:auto;font-size:12px;color:var(--mut)}
+.approve{border:1px solid var(--warn);border-radius:12px;padding:12px;margin:10px 0}.approve button{margin-right:8px}
+.badge{background:#3a0d22;color:#ff7aa8;border-radius:20px;padding:1px 8px;font-size:11px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:6px}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--acc2)}.dot.cfg{background:var(--warn)}
+footer{padding:10px;border-top:1px solid var(--line);max-width:860px;width:100%;margin:0 auto}
+.row{display:flex;gap:8px}.row textarea{flex:1;resize:none;min-height:46px;max-height:130px}
+.small{font-size:12px;color:var(--mut)}.prov{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.todo{padding:8px;border:1px solid var(--line);border-radius:10px;margin:6px 0}
+.hidden{display:none}#login{max-width:380px;margin:12vh auto;padding:20px}
+label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
+</style></head><body>
+<div id="login" class="hidden"><h1>W <span>Agent</span></h1>
+<p class="small">by Muhammed Wali · uncensored models only</p>
+<input id="pw" type="password" placeholder="Agent password" style="width:100%">
+<p><button class="primary" id="loginBtn" style="width:100%">Enter</button></p><p id="loginErr" class="small"></p></div>
+<div id="app" class="hidden" style="display:flex;flex-direction:column;height:100dvh">
+<header><h1>W <span>Agent</span></h1>
+<select id="provider" title="Provider"></select><select id="model" title="Model"></select>
+<button id="installBtn" class="hidden">Install</button><button id="themeBtn">◐</button></header>
+<nav><button data-tab="chat" class="on">Chat</button><button data-tab="tasks">Tasks</button>
+<button data-tab="files">Files</button><button data-tab="providers">APIs</button><button data-tab="settings">Settings</button></nav>
+<main>
+<section id="tab-chat"><div id="log"></div><div id="status" class="small"></div></section>
+<section id="tab-tasks" class="hidden"><h3>Task board</h3><div id="plan"><p class="small">Give a goal in Chat — plan appears here.</p></div>
+<h3>Reminders</h3><div id="reminders" class="small">None</div></section>
+<section id="tab-files" class="hidden"><h3>Workspace (ephemeral)</h3><div id="files"></div>
+<p><a href="/api/files/download"><button>⬇ Download workspace zip</button></a>
+<button id="refreshFiles">Refresh</button></p></section>
+<section id="tab-providers" class="hidden"><h3>Uncensored APIs</h3><div id="provs"></div></section>
+<section id="tab-settings" class="hidden"><h3>Settings</h3>
+<label>System prompt</label><textarea id="sys" rows="6" style="width:100%"></textarea>
+<label>Temperature <span id="tempVal"></span></label><input id="temp" type="range" min="0" max="1.5" step="0.1" style="width:100%">
+<label>Max agent steps</label><input id="steps" type="number" min="1" max="25" style="width:100%">
+<label><input type="checkbox" id="tts"> Speak replies (TTS)</label>
+<p><button id="saveSettings" class="primary">Save</button> <button id="clearChat">Clear chat</button>
+<button id="logout">Logout</button></p>
+<p class="small">Shortcuts: Enter send · Shift+Enter newline · Ctrl+K focus · Ctrl+1..5 tabs</p></section>
+</main>
+<footer><div class="row">
+<button id="mic" title="Voice input">🎤</button>
+<button id="imgBtn" title="Attach image (vision models)">🖼</button>
+<input id="img" type="file" accept="image/*" class="hidden">
+<textarea id="input" placeholder="Give W Agent a task… e.g. search web, check my repos, deploy…"></textarea>
+<button id="send" class="primary">Send</button></div>
+<div id="imgName" class="small"></div></footer></div>
+<script>
+const $=id=>document.getElementById(id);
+let providers=[],history=JSON.parse(localStorage.getItem('wa_hist')||'[]'),
+ settings=JSON.parse(localStorage.getItem('wa_set')||'{"temperature":0.7,"maxSteps":12,"tts":false}'),
+ imageData=null,deferredInstall=null;
+if(localStorage.getItem('wa_theme')==='light')document.body.classList.add('light');
+$('themeBtn').onclick=()=>{document.body.classList.toggle('light');
+ localStorage.setItem('wa_theme',document.body.classList.contains('light')?'light':'dark');};
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installBtn').classList.remove('hidden');});
+$('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function showTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+ ['chat','tasks','files','providers','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+ if(t==='files')loadFiles();}
+async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
+ if(r.status===401){showLogin();throw new Error('login');}return r;}
+function showLogin(){$('login').classList.remove('hidden');$('app').classList.add('hidden');}
+$('loginBtn').onclick=async()=>{const r=await fetch('/api/login',{method:'POST',
+ headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
+ if(r.ok)init();else $('loginErr').textContent=(await r.json()).error||'failed';};
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click();});
+async function init(){const r=await fetch('/api/providers');
+ if(!r.ok)return showLogin();
+ const d=await r.json();providers=d.providers;
+ $('login').classList.add('hidden');$('app').classList.remove('hidden');
+ if(!settings.system)settings.system=d.defaultSystem;
+ $('sys').value=settings.system;$('temp').value=settings.temperature;
+ $('tempVal').textContent=settings.temperature;$('steps').value=settings.maxSteps;$('tts').checked=settings.tts;
+ const ps=$('provider');ps.innerHTML='';
+ providers.forEach(p=>{const o=document.createElement('option');o.value=p.id;
+  o.textContent=(p.configured?'● ':'○ ')+p.name+(p.uncensored?' 🔥':'');ps.appendChild(o);});
+ const first=providers.find(p=>p.configured);if(first)ps.value=first.id;
+ syncModels();renderProvs();renderHistory();}
+function syncModels(){const p=providers.find(x=>x.id===$('provider').value);
+ $('model').innerHTML='';(p?p.models:[]).forEach(m=>{const o=document.createElement('option');
+ o.value=m;o.textContent=m;$('model').appendChild(o);});}
+$('provider').onchange=syncModels;
+function renderProvs(){$('provs').innerHTML=providers.map(p=>
+ `<div class="prov"><span class="dot ${p.health?(p.health.ok?'ok':'bad'):(p.configured?'cfg':'')}"></span>
+ <b>${p.name}</b> ${p.uncensored?'<span class="badge">UNCENSORED</span>':'<span class="badge">FILTERED</span>'}
+ <div class="small">${p.configured?'Key set ✓':'No key — set env var'} · ${p.free||''}</div>
+ <div class="small">${p.models.join(', ')}</div>
+ ${p.caveat?`<div class="small">⚠ ${p.caveat}</div>`:''}
+ ${p.signup?`<div class="small">Get key: <a href="${p.signup}" target="_blank" rel="noopener" style="color:var(--acc)">${p.signup}</a></div>`:''}
+ ${p.health&&!p.health.ok?`<div class="small">Last error: ${p.health.err||''}</div>`:''}</div>`).join('');}
+function addMsg(role,text,meta){const d=document.createElement('div');d.className='msg '+role;
+ d.textContent=text;if(meta){const m=document.createElement('div');m.className='meta';m.textContent=meta;d.appendChild(m);}
+ $('log').appendChild(d);d.scrollIntoView({behavior:'smooth'});return d;}
+function renderHistory(){$('log').innerHTML='';
+ history.forEach(m=>addMsg(m.role,typeof m.content==='string'?m.content:'[image]'));}
+function toolCard(e){const d=document.createElement('div');d.className='tool';
+ const title=(e.tool==='browser_open'||e.tool==='browser_search')?'🌐 Browser':e.tool;
+ d.innerHTML=`<b>${title}</b> <span class="small">${JSON.stringify(e.args||{}).slice(0,160)}</span>`;
+ const pre=document.createElement('pre');
+ pre.textContent=e.result?((e.result.title?e.result.title+'\n'+(e.result.url||'')+'\n':'')+
+   JSON.stringify(e.result,null,1).slice(0,3000)):'…';
+ d.appendChild(pre);$('log').appendChild(d);d.scrollIntoView({behavior:'smooth'});return d;}
+function planCard(todos){$('plan').innerHTML=todos.map(t=>
+ `<div class="todo">${t.status==='done'?'✅':t.status==='doing'?'🔄':'⬜'} ${t.text}</div>`).join('')||'<p class="small">No plan</p>';}
+function approvalCard(pa){const d=document.createElement('div');d.className='approve';
+ d.innerHTML=`<b>⚠ Approval needed:</b> ${pa.tool}<pre class="small">${JSON.stringify(pa.args,null,1).slice(0,800)}</pre>`;
+ const yes=document.createElement('button');yes.className='primary';yes.textContent='Approve';
+ const no=document.createElement('button');no.textContent='Decline';
+ yes.onclick=()=>decide(pa.token,true,d);no.onclick=()=>decide(pa.token,false,d);
+ d.append(yes,no);$('log').appendChild(d);d.scrollIntoView();}
+async function decide(token,approved,el){el.remove();$('status').textContent='Working…';
+ const r=await api('/api/approve',{method:'POST',body:JSON.stringify({token,approved})});
+ const d=await r.json();handleEvents(d.events||[]);finishReply(d);}
+function handleEvents(events){events.forEach(e=>{
+ if(e.type==='tool')toolCard(e);if(e.type==='plan')planCard(e.todos);
+ if(e.type==='fallback')addMsg('assistant','↪ '+e.from+' failed, trying next uncensored provider… '+e.error);});}
+function finishReply(d){$('status').textContent='';
+ if(d.error)return addMsg('assistant','Error: '+d.error);
+ addMsg('assistant',d.reply,(d.provider||'')+' · '+(d.model||''));
+ history.push({role:'assistant',content:d.reply});saveHist();
+ if(settings.tts&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(d.reply.slice(0,500)));
+ if(d.pendingApproval)approvalCard(d.pendingApproval);}
+function saveHist(){localStorage.setItem('wa_hist',JSON.stringify(history.slice(-60)));}
+async function send(){const text=$('input').value.trim();if(!text&&!imageData)return;
+ $('input').value='';addMsg('user',text+(imageData?' 🖼':''));
+ const content=imageData?[{type:'text',text:text||'Describe this image'},
+   {type:'image_url',image_url:{url:imageData}}]:text;
+ history.push({role:'user',content});saveHist();imageData=null;$('imgName').textContent='';
+ $('status').textContent='Thinking…';
+ const bubble=addMsg('assistant','');let streamed='';
+ try{const r=await api('/api/chat/stream',{method:'POST',body:JSON.stringify({
+   messages:history,provider:$('provider').value,model:$('model').value,
+   system:settings.system,temperature:settings.temperature,maxSteps:settings.maxSteps})});
+  const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
+  while(true){const{done,value}=await reader.read();if(done)break;
+   buf+=dec.decode(value,{stream:true});let i;
+   while((i=buf.indexOf('\n\n'))>=0){const chunk=buf.slice(0,i);buf=buf.slice(i+2);
+    if(!chunk.startsWith('data:'))continue;const e=JSON.parse(chunk.slice(5));
+    if(e.type==='token'){streamed+=e.text;bubble.textContent=streamed;bubble.scrollIntoView();}
+    else if(e.type==='status')$('status').textContent=e.text;
+    else if(e.type==='tool_start')$('status').textContent='Running '+e.tool+'…';
+    else if(e.type==='tool')toolCard(e);
+    else if(e.type==='plan')planCard(e.todos);
+    else if(e.type==='fallback')addMsg('assistant','↪ '+e.from+' failed, next provider…');
+    else if(e.type==='done'){bubble.remove();finishReply(e);}
+    else if(e.type==='error'){bubble.remove();addMsg('assistant','Error: '+e.error);$('status').textContent='';}}}
+ }catch(e){bubble.remove();if(e.message!=='login')addMsg('assistant','Error: '+e.message);$('status').textContent='';}}
+$('send').onclick=send;
+$('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey&&e.key==='k'){e.preventDefault();$('input').focus();}
+ if(e.ctrlKey&&['1','2','3','4','5'].includes(e.key))
+  showTab(['chat','tasks','files','providers','settings'][+e.key-1]);});
+$('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR)return alert('Voice input not supported in this browser');
+ const r=new SR();r.lang='en-NG';r.onresult=e=>{$('input').value+=e.results[0][0].transcript;};r.start();};
+$('imgBtn').onclick=()=>$('img').click();
+$('img').onchange=()=>{const f=$('img').files[0];if(!f)return;
+ const rd=new FileReader();rd.onload=()=>{imageData=rd.result;$('imgName').textContent='🖼 '+f.name+' attached';};
+ rd.readAsDataURL(f);};
+async function loadFiles(){const r=await api('/api/files');const d=await r.json();
+ $('files').innerHTML=(d.files||[]).map(f=>`<div class="todo">📄 ${f.path} <span class="small">${f.size}B</span></div>`).join('')
+  ||'<p class="small">Empty — agent file_write creates files here.</p>';}
+$('refreshFiles').onclick=loadFiles;
+$('temp').oninput=e=>$('tempVal').textContent=e.target.value;
+$('saveSettings').onclick=()=>{settings={system:$('sys').value,temperature:+$('temp').value,
+ maxSteps:+$('steps').value,tts:$('tts').checked};
+ localStorage.setItem('wa_set',JSON.stringify(settings));alert('Saved');};
+$('clearChat').onclick=()=>{history=[];saveHist();renderHistory();};
+$('logout').onclick=async()=>{await fetch('/api/logout',{method:'POST'});showLogin();};
+setInterval(async()=>{try{const r=await fetch('/api/reminders');if(!r.ok)return;
+ const d=await r.json();
+ $('reminders').innerHTML=d.reminders.map(x=>`<div class="todo">⏰ ${x.text} — ${new Date(x.at).toLocaleTimeString()}</div>`).join('')||'None';
+ d.reminders.forEach(x=>{if(x.at<=Date.now()&&!x._fired){x._fired=1;addMsg('assistant','⏰ Reminder: '+x.text);}});}catch{}},30000);
+init();
+</script></body></html>

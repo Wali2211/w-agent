@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: w-agent
+    runtime: node
+    plan: free
+    buildCommand: echo "no build - zero dependencies"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AGENT_PASSWORD
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: INFERWAY_API_KEY
+        sync: false
+      - key: UNCENSOREDLABS_API_KEY
+        sync: false
+      - key: ANONROUTER_API_KEY
+        sync: false
+      - key: UNRESTRICT_API_KEY
+        sync: false
+      - key: UNLID_API_KEY
+        sync: false
+      - key: ABLITERATOR_API_KEY
+        sync: false
+      - key: KITANI_API_KEY
+        sync: false
+      - key: BF16_API_KEY
+        sync: false
+      - key: ABLITERATION_API_KEY
+        sync: false
+      - key: OATHBREAKER_API_KEY
+        sync: false
+      - key: ABLITERATEDLLM_API_KEY
+        sync: false
+      - key: ABLITMODELS_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: RENDER_API_KEY
+        sync: false
