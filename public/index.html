@@ -39,7 +39,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <nav><button data-tab="chat" class="on">Chat</button><button data-tab="tasks">Tasks</button>
 <button data-tab="connect">Connect</button><button data-tab="plugins">Plugins</button>
 <button data-tab="stack">Stack</button><button data-tab="files">Files</button>
-<button data-tab="providers">APIs</button><button data-tab="catalog">Catalog</button><button data-tab="fleet">Fleet</button><button data-tab="tools">★ Tools</button>
+<button data-tab="providers">APIs</button><button data-tab="catalog">Catalog</button><button data-tab="fleet">Fleet</button><button data-tab="tools">★ Tools</button><button data-tab="godeye">👁 God Eye</button>
 <button data-tab="media">Media</button><button data-tab="terminal">Terminal</button>
 <button data-tab="call">Call</button><button data-tab="topapis">Top APIs</button>
 <button data-tab="traces">Traces</button><button data-tab="quota">Quota</button>
@@ -103,6 +103,22 @@ handback / tabs). Dots: <span style="color:#16a34a">●</span> installed/configu
 <button id="toolsFleet">🛰 Fleet live view / takeover / tabs</button>
 <button id="toolsFilm">🎬 Bloodshot film studio</button></div>
 <div id="tools" class="small"></div></section>
+<section id="tab-godeye" class="hidden"><h3>👁 God Eye — everything Wali runs, one eye</h3>
+<p class="small">VPS CPU/RAM/disk · Docker · GPU · terminal + browser fleet · tool stats ·
+provider health/quota · threshold alerts. Behind your login; secrets are redacted
+server-side and never collected. Docker/GPU honestly show unavailable on Render free.</p>
+<div id="godEye"></div>
+<h4>GitHub repo scanner</h4>
+<div class="row"><input id="geRepo" placeholder="owner/repo or github.com URL" style="flex:1">
+<button id="geScan" class="primary">Scan repo</button></div>
+<div id="geScanOut" class="small" style="margin:8px 0"></div>
+<h4>Self-running terminal task</h4>
+<p class="small">Read-only allowlist (uptime, df, free, docker ps, git status…) auto-runs on
+schedule. Anything else is held for your approval — the agent can never self-approve.</p>
+<div class="row" style="flex-wrap:wrap;gap:6px"><input id="geTaskName" placeholder="name">
+<input id="geTaskCmd" placeholder="command, e.g. df -h" style="flex:1">
+<button id="geTaskAdd">Add task</button><button id="geRefresh">Refresh</button></div>
+<div id="geTaskOut" class="small" style="margin-top:8px"></div></section>
 <section id="tab-media" class="hidden"><h3>🎬 Media Studio + Film</h3>
 <p class="small">Image/video gen+edit across free/local/paid routes (Pollinations keyless, AI Horde, Cloudflare, ComfyUI/SD-WebUI local, Venice/NanoGPT paid). Results save into this chat's media folder.</p>
 <div id="mediaProviders" class="small"></div>
@@ -190,6 +206,7 @@ scene outro duration=2
 <script src="/terminal-client.js"></script>
 <script src="/voice-call-client.js"></script>
 <script src="/tools-client.js"></script>
+<script src="/god-eye-client.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 /* v5.2 mascot: baby-robot header states from tool/realtime events (lib/mascot.js,
@@ -207,8 +224,8 @@ $('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();a
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function showTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
- ['chat','tasks','connect','plugins','stack','files','providers','catalog','fleet','tools','media','terminal','call','topapis','traces','quota','eval','features','subagents','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
- if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();if(t==='catalog')loadCatalog();if(t==='traces')loadTraces();if(t==='quota')loadQuota();if(t==='eval')loadEvalHist();if(t==='features')loadFeatures();if(t==='subagents')loadSubs();if(t==='fleet')loadFleet();if(t==='tools')loadTools();if(t==='media')loadMedia();if(t==='terminal')initTerminal();if(t==='topapis')loadTopApis();}
+ ['chat','tasks','connect','plugins','stack','files','providers','catalog','fleet','tools','godeye','media','terminal','call','topapis','traces','quota','eval','features','subagents','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+ if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();if(t==='catalog')loadCatalog();if(t==='traces')loadTraces();if(t==='quota')loadQuota();if(t==='eval')loadEvalHist();if(t==='features')loadFeatures();if(t==='subagents')loadSubs();if(t==='fleet')loadFleet();if(t==='tools')loadTools();if(t==='godeye')loadGodEye();else if(window._geHandle){window._geHandle.stop();window._geHandle=null;}if(t==='media')loadMedia();if(t==='terminal')initTerminal();if(t==='topapis')loadTopApis();}
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
  if(r.status===401){showLogin();throw new Error('login');}return r;}
 function showLogin(){$('login').classList.remove('hidden');$('app').classList.add('hidden');}
@@ -530,6 +547,32 @@ async function loadTools(){const el=$('tools');
 $('toolsRefresh').onclick=()=>{toolsCatsLoaded=false;$('toolsCat').innerHTML='<option value="">All categories</option>';loadTools();};
 $('toolsFleet').onclick=()=>showTab('fleet');
 $('toolsFilm').onclick=()=>showTab('media');
+/* ===== v5.2 UI: God Eye dashboard (lib/god-eye.js snippet) ===== */
+async function loadGodEye(){const el=$('godEye');
+ if(!window.WGodEye){el.textContent='God Eye client unavailable (/god-eye-client.js).';return;}
+ if(window._geHandle)window._geHandle.stop();
+ window._geHandle=window.WGodEye.mount(el,{endpoint:'/api/god-eye',intervalMs:5000});
+ loadGeTasks();}
+async function loadGeTasks(){try{const d=await (await api('/api/god-eye/self-tasks')).json();
+ const tasks=d.tasks||d.selfTasks||[];
+ $('geTaskOut').innerHTML=tasks.map(t=>`<div class="prov"><b>${escH(t.name||t.id)}</b>
+  <code>${escH(t.command||'')}</code> <span class="badge">${t.autoRun?'auto (allowlist: '+escH(t.allowlistReason||'')+')':'needs approval'}</span>
+  <span class="small">${escH(t.lastResult?(t.lastResult.ok?'last ok':'last failed'):'not run yet')}</span></div>`).join('')
+  ||'<p class="small">No self tasks.</p>';}catch(e){$('geTaskOut').textContent=e.message;}}
+$('geRefresh').onclick=loadGodEye;
+$('geScan').onclick=async()=>{const repo=$('geRepo').value.trim();if(!repo)return;
+ $('geScanOut').textContent='Scanning…';mascotState('searching');
+ try{const r=await api('/api/god-eye/scan-repo',{method:'POST',body:JSON.stringify({repo})});
+  const d=await r.json();mascotState(d.error?'error':'done');
+  $('geScanOut').innerHTML=d.error?escH(d.error):
+   `<div class="prov"><b>${escH(d.fullName||repo)}</b> ★${d.stars??'?'} · forks ${d.forks??'?'} ·
+   ${escH(d.language||'')} · ${escH(d.license||'no license')} · health ${d.health?d.health.score:'?'}
+   <div class="small">${escH(d.description||'')}</div></div>`;}
+ catch(e){$('geScanOut').textContent=e.message;mascotState('error');}};
+$('geTaskAdd').onclick=async()=>{const command=$('geTaskCmd').value.trim();if(!command)return;
+ const r=await api('/api/god-eye/self-tasks',{method:'POST',
+  body:JSON.stringify({name:$('geTaskName').value.trim()||command,command})});
+ const d=await r.json();if(d.error)alert(d.error);$('geTaskCmd').value='';loadGeTasks();};
 async function loadMedia(){try{const r=await api('/api/media/providers?chat='+encodeURIComponent(chatId));
  const d=await r.json();
  $('mediaProviders').innerHTML=(d.providers||[]).map(p=>

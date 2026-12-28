@@ -824,7 +824,8 @@ state.learning=state.learning||{runs:0,toolPatterns:{},lessons:0};
 const lazyCache={};
 function lazyMod(name){if(name in lazyCache)return lazyCache[name];
  try{lazyCache[name]=require(name);}catch{lazyCache[name]=null;}return lazyCache[name];}
-function audit(kind,detail,chatId){state.audit.unshift({at:Date.now(),kind,chatId:chatIdSafe(chatId),
+function audit(kind,detail,chatId){try{if(typeof godEye!=='undefined'&&godEye)godEye.recordAudit({kind,detail:String(detail).slice(0,300)});}catch{}
+ state.audit.unshift({at:Date.now(),kind,chatId:chatIdSafe(chatId),
  detail:esc(typeof detail==='string'?detail:JSON.stringify(detail),500)});
  state.audit=state.audit.slice(0,500);}
 function span(chatId,kind,name,ms,ok,meta={}){const s={id:uid(),at:Date.now(),chatId:chatIdSafe(chatId),
@@ -1316,7 +1317,8 @@ const FEATURE_RAW=[
   'Blood Browser optional profile: MCP guide, public-pages-only (pre-alpha, unaudited TLS)|p',
   'Catalog: blood-browser/gods-eye-view/teledisco (backup-only) tier-ranked|d',
   'Video research 3: Gods Eye/AI hacking agents/TeleDisco/Blood Browser/Cyber Girl|d',
-  'Mascot baby robot: sticky header, 10 animated states from tool/realtime events, anonymous defaults, telemetry locked off|d'],
+  'Mascot baby robot: sticky header, 10 animated states from tool/realtime events, anonymous defaults, telemetry locked off|d',
+  'God Eye: system/Docker/GPU/terminal/fleet/tool/provider dashboard, GitHub scanner, self-running allowlist tasks, alerts|d'],
   ['Missing/external','Native computer-use desktop control|x','Phone/Android device control|x',
   'Multi-user accounts/teams|x','Real-time voice conversation (PSTN/phone)|x',
   'Free uncensored video gen API (none verified)|x','Persistent disk on free tiers|x',
@@ -1372,7 +1374,7 @@ const tryLib=n=>{try{return require('./lib/'+n);}catch{return null;}};
 const fleetLib=tryLib('browser-fleet'),mediaLib=tryLib('media'),termLib=tryLib('terminal'),
  voiceCallLib=tryLib('voice-call'),voiceLocalLib=tryLib('voice-local'),
  secLib=tryLib('security-agent'),filmLib=tryLib('film-studio'),readerLib=tryLib('reader'),videoFeatLib=tryLib('video-features'),
- toolsRegLib=tryLib('tools-registry'),mascotLib=tryLib('mascot');
+ toolsRegLib=tryLib('tools-registry'),mascotLib=tryLib('mascot'),godEyeLib=tryLib('god-eye');
 let fleetMgr=null,termMgr=null,callMgr=null,voiceLocalClient=null;
 const V51_TOOLS=new Set();
 function registerV51(name,desc,params){if(TOOLS.some(t=>t.name===name))return;
@@ -1410,6 +1412,22 @@ if(readerLib)for(const d of readerLib.TOOL_DEFINITIONS)
  registerV51(d.function.name,d.function.description,d.function.parameters);
 if(videoFeatLib)for(const d of videoFeatLib.TOOLS)
  registerV51(d.function.name,d.function.description,d.function.parameters);
+if(godEyeLib)for(const d of godEyeLib.TOOL_DEFS)registerV51(d.name,d.desc,d.params);
+let godEye=null;
+function getGodEye(){if(!godEyeLib)return null;
+ if(!godEye){godEye=godEyeLib.createGodEye({workspaceRoot:WS,
+  terminal:()=>({available:!!termMgr,sessions:termMgr&&termMgr.listSessions?termMgr.listSessions().length:null}),
+  browserFleet:()=>({available:!!fleetMgr,running:fleetMgr&&fleetMgr.metrics?fleetMgr.metrics():null}),
+  toolStatsProvider:()=>Object.entries(state.toolStats).map(([name,t])=>
+   ({name,calls:t.calls,errors:t.errors,totalMs:t.ms})),
+  providers:allProviders().filter(p=>p.key).map(p=>({name:p.id,
+   check:async()=>health[p.id]?{ok:!!health[p.id].ok,detail:health[p.id].err||''}:{ok:true,detail:'configured, not yet probed'},
+   getQuota:async()=>({used:(state.usage[p.id]||{}).tokensEst||0,unit:'tokens (est, this process)'})})),
+  selfTasks:[{name:'disk',command:'df -h',intervalMs:3600000},
+   {name:'memory',command:'free -m',intervalMs:3600000},
+   {name:'uptime',command:'uptime',intervalMs:3600000}]});
+  try{godEye.start();}catch{}}
+ return godEye;}
 registerV51('top_apis','Top APIs tier view: S/A/B ranked catalog (docs/TOP_APIS.md)',
  {type:'object',properties:{tier:S,type:S,limit:{type:'number'}}});
 registerV51('routing_status','Provider routing mode + order (power-first S/A/B vs cheapest-surface)');
@@ -1422,6 +1440,7 @@ function getToolsRegistry(){if(!toolsRegLib)return null;
  return toolsRegCache;}
 WRITE_TOOLS.add('security_scan');WRITE_TOOLS.add('film_render');
 WRITE_TOOLS.add('browser_fleet_user_action');
+WRITE_TOOLS.add('god_eye_self_task_add');WRITE_TOOLS.add('god_eye_self_task_run');
 CODE_TOOLS.add('terminal_run');CODE_TOOLS.add('terminal_write');
 function getVoiceLocal(){if(!voiceLocalLib)return null;
  if(!voiceLocalClient)voiceLocalClient=voiceLocalLib.createVoiceLocal();
@@ -1464,6 +1483,9 @@ function chatPathArg(chatId,v){ // media/film/security input paths stay in chat 
  if(!v)return v;const f=safeChatWs(chatId,String(v).replace(/^\/+/,''));
  return f;}
 async function runToolV51(name,a={},ctx={}){const chatId=chatIdSafe(ctx.chatId||'default');
+ if(name.startsWith('god_eye_')){if(!godEyeLib)return{error:'lib/god-eye.js not present'};
+  try{return await godEyeLib.dispatchTool(getGodEye(),name,a);}
+  catch(e){return{error:String(e.message||e),code:e.code||null};}}
  if(name==='top_apis')return topApisPayload(a);
  if(name==='routing_status')return routingPayload();
  if(name.startsWith('browser_fleet_')){if(!fleetLib)return{error:'lib/browser-fleet.js not present'};
@@ -1555,7 +1577,7 @@ function v51Status(){return{
  fleet:!!fleetLib,media:!!mediaLib,terminal:!!termLib,voiceCall:!!voiceCallLib,
  voiceLocal:!!voiceLocalLib,security:!!secLib,film:!!filmLib,reader:!!readerLib,videoFeatures:!!videoFeatLib,
  terminalPty:termMgr?termMgr.ptyAvailable():(termLib?undefined:null),
- routing:routingMode(),tools51:V51_TOOLS.size,toolsRegistry:!!toolsRegLib,mascot:!!mascotLib};}
+ routing:routingMode(),tools51:V51_TOOLS.size,toolsRegistry:!!toolsRegLib,mascot:!!mascotLib,godEye:!!godEyeLib};}
 async function runToolV5(name,a={},ctx={}){const chatId=ctx.chatId||'default';
  const v51=await runToolV51(name,a,ctx);if(v51!==null)return v51;
  if(BROWSER_TOOLS.includes(name)){if(!browserLib)return{error:'lib/browser.js not present'};
@@ -1737,6 +1759,7 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/realtime-client.js')return send(res,200,rtSnippet,'text/javascript');
     if(url.pathname==='/terminal-client.js')return send(res,200,termLib?termLib.CLIENT_SNIPPET:'/* terminal lib missing */','text/javascript');
     if(url.pathname==='/voice-call-client.js')return send(res,200,voiceCallLib?voiceCallLib.CLIENT_SNIPPET:'/* voice-call lib missing */','text/javascript');
+    if(url.pathname==='/god-eye-client.js')return send(res,200,godEyeLib?godEyeLib.CLIENT_SNIPPET:'/* god-eye lib missing */','text/javascript');
     if(url.pathname==='/tools-client.js')return send(res,200,toolsRegLib?toolsRegLib.CLIENT_SNIPPET:'/* tools-registry lib missing */','text/javascript');
     if(url.pathname.startsWith('/vendor/')){const vend={'/vendor/xterm.js':['@xterm/xterm/lib/xterm.js','text/javascript'],
       '/vendor/xterm.css':['@xterm/xterm/css/xterm.css','text/css'],
@@ -1982,6 +2005,10 @@ const server=http.createServer(async(req,res)=>{
          return send(res,400,{error:'mode must be power-first or cheapest-surface'});
         state.routingMode=b.mode;saveState();audit('routing_mode',b.mode,'default');
         return send(res,200,routingPayload());}
+      if(url.pathname.startsWith('/api/god-eye')){
+        const eye=getGodEye();
+        if(!eye)return send(res,503,{error:'lib/god-eye.js not present'});
+        return eye.httpHandler()(req,res);}
       if(url.pathname==='/api/tools'&&req.method==='GET'){
         const reg=getToolsRegistry();
         if(!reg)return send(res,503,{error:'lib/tools-registry.js not present'});
@@ -2048,4 +2075,4 @@ module.exports={server,runTool,browserOpen,browserSearch,PROVIDERS,CATALOG,catal
   isolationTest,createPlan,readPlan,spawnSubagents,runEvalV5,browserOpenV5,agentLoop,
   unifiedDiff,mediaRoutes,nextCron,getBrowserMgr,realtime:()=>rt,
   routedProviders,routingPayload,topApisPayload,v51Status,V51_TOOLS,
-  getFleet,getTerm,getCalls,getVoiceLocal,runToolV51,getToolsRegistry};
+  getFleet,getTerm,getCalls,getVoiceLocal,runToolV51,getToolsRegistry,getGodEye};

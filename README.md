@@ -6,8 +6,8 @@ fallback. Default model chain is abliterated/uncensored providers only —
 filtered providers (OpenRouter/Groq) stay quarantined unless `ALLOW_FILTERED=1`.
 
 **v5.2.0 at a glance (verified by boot + tests, see below):**
-126-feature checklist (**95 done / 23 partial / 8 external** — `GET /api/features`),
-**166 registered tools** in the Tools registry (161 agent-callable +
+127-feature checklist (**96 done / 23 partial / 8 external** — `GET /api/features`),
+**179 registered tools** in the Tools registry (174 agent-callable +
 UI-only/terminal-takeover entries; **★ Tools tab**, `GET /api/tools`),
 **179-entry catalog** (`catalog.json` v4.3.3: 63 LLM, 15 search,
 13 browser, 13 image, 15 video, 10 voice-STT, 13 voice-TTS, 8 embeddings,
@@ -185,15 +185,26 @@ Research: `docs/VIDEO_RESEARCH_3.md`. Tests: `tools-tests/` (8/8).
   **telemetry locked off** — the client makes no network calls, prefs stay
   in localStorage; tap = wave + status, long-press/right-click = privacy
   menu. Tests: `mascot-tests/` (7/7).
+- **God Eye** (`lib/god-eye.js`, **👁 God Eye tab**, `docs/GOD_EYE.md`):
+  one observability eye — VPS CPU/RAM/disk/load, Docker containers
+  (socket/CLI, GET only), GPU (nvidia/rocm-smi), terminal + browser-fleet
+  status, tool stats + audit tail, provider health/quota, threshold
+  alerts (webhook/Telegram), metric history sparklines, GitHub repo
+  scanner/search (fixed host, honest rate limits), and self-running
+  terminal tasks (read-only allowlist auto-runs; anything else held for
+  your approval, agent can never self-approve). 13 `god_eye_*` tools;
+  HTTP `/api/god-eye/*` behind login (optional `GOD_EYE_TOKEN` on top);
+  every output secret-redacted, SSRF-guarded. Docker/GPU honestly
+  `available:false` on Render free. Tests: `god-eye-tests/` (17/17).
 
 ## Verify it yourself
 ```bash
 npm run check                      # server.js + all lib/*.js
 WAGENT_MOCK=1 AGENT_PASSWORD=test PORT=3847 node server.js
-curl localhost:3847/healthz        # version 5.2.0, catalog 179, features 126, tools 161
-curl -b cookies.txt localhost:3847/api/tools   # after login: 166 tools + flagship panel
+curl localhost:3847/healthz        # version 5.2.0, catalog 179, features 127, tools 174
+curl -b cookies.txt localhost:3847/api/tools   # after login: 179 tools + flagship panel
 curl localhost:3847/api/features   # 401 until you POST /api/login
-npm test                           # 110 tests incl. tools-tests (8) + mascot-tests (7)
+npm test                           # 127 tests incl. tools-tests (8) + mascot-tests (7) + god-eye-tests (17)
 ```
 
 ## Honest limits
