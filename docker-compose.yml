@@ -407,6 +407,26 @@ services:
               capabilities: [gpu]
     logging: *default-logging
 
+  # Blood Browser (v5.2, OPTIONAL profile sketch — docs/BLOOD_BROWSER.md).
+  # 26MB headless browser (context-dot-dev/blood-browser, MIT) as a
+  # low-memory PUBLIC-PAGES-ONLY reader/crawler lane beside the Chromium
+  # fleet. PRE-ALPHA, UNAUDITED TLS: never logins/secrets/cookies.
+  # Commented out on purpose: verify the exact MCP/CLI subcommand against
+  # the upstream README (releases several times a day), pin a version,
+  # then uncomment. Backend network only, no published ports.
+  # blood-browser:
+  #   image: node:20-alpine
+  #   profiles: ["blood-browser"]
+  #   restart: unless-stopped
+  #   read_only: true
+  #   tmpfs: ["/tmp"]
+  #   command: ["npx", "-y", "@context-dot-dev/blood-browser", "--help"]
+  #   networks: [backend]
+  #   deploy:
+  #     resources:
+  #       limits: { memory: "${BLOOD_BROWSER_MEM:-256M}" }
+  #   logging: *default-logging
+
 networks:
   edge:      # caddy <-> w-agent only
   backend:   # w-agent <-> postgres/redis/minio/browser/kuma; nothing public

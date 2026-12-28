@@ -1,5 +1,5 @@
 'use strict';
-/* W Agent v5.1 by Muhammed Wali — uncensored-only agent. Zero npm deps.
+/* W Agent v5.2 by Muhammed Wali — uncensored-only agent. Zero npm deps.
    Browser = fetch+readability+search (512MB Render free cannot run Chromium
    reliably; Playwright+sparticuz evaluated and rejected: ~150MB+ RAM spike,
    cold-start blowup, crash risk next to agent loop). */
@@ -288,7 +288,7 @@ async function mcpCall(server,method,params={}){ // streamable-HTTP MCP client (
     try{data=JSON.parse(line?line.slice(5):txt);}catch{data={raw:esc(txt,500)};}
     return{status:r.status,sid,data};};
   const init=await rpc({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',
-    capabilities:{},clientInfo:{name:'W Agent',version:'5.1.0'}}});
+    capabilities:{},clientInfo:{name:'W Agent',version:'5.2.0'}}});
   const extra=init.sid?{'Mcp-Session-Id':init.sid}:{};
   await rpc({jsonrpc:'2.0',method:'notifications/initialized'},extra).catch(()=>{});
   const out=await rpc({jsonrpc:'2.0',id:2,method,params},extra);
@@ -804,13 +804,13 @@ function zipWorkspace(){const files=[];const walk=(d,r='')=>{
   return Buffer.concat([...chunks,cd,end]);}
 
 
-/* ================= W Agent v5.1.0 CORE (v5 core + fleet/media/terminal/voice/security/film) =================
+/* ================= W Agent v5.2.0 CORE (v5.1 + tools registry/flagship panel) (v5 core + fleet/media/terminal/voice/security/film) =================
    Patterns cloned: Hermes learning loop · Manus cheapest-surface-first routing ·
    Claude subagents/skills/hooks/MCP · Muse guard/approvals/audit ·
    Devin per-task workspace/PR flow · Gemini editable-plan research ·
    Lindy routines/dry-run · LangGraph checkpoint/HITL resume.
    VPS primary (Altare 4GB): W_AGENT_MODE=vps|render (auto: render if RENDER set). */
-const VERSION='5.1.0';
+const VERSION='5.2.0';
 const MODE=(process.env.W_AGENT_MODE||(process.env.RENDER?'render':'vps')).toLowerCase();
 const LIMITS=MODE==='vps'
  ?{subagents:8,steps:40,browser:true,schedulerMs:15000,memChunks:4000,evalProviders:6}
@@ -1311,6 +1311,11 @@ const FEATURE_RAW=[
   'Top APIs S/A/B tier routing + cheapest-surface toggle|d',
   'Deep reader URL/PDF/DOCX/EPUB/XLSX/YouTube/RSS/OCR/citations|d',
   'Video research dossier: oEmbed/channel feed/claim extraction|d'],
+  ['v5.2 tools registry','Tools tab: every installed tool, search/filter/status dots|d',
+  'Flagship panel: Bloodshot install profile + Blood Browser + fleet live view/takeover/tabs|d',
+  'Blood Browser optional profile: MCP guide, public-pages-only (pre-alpha, unaudited TLS)|p',
+  'Catalog: blood-browser/gods-eye-view/teledisco (backup-only) tier-ranked|d',
+  'Video research 3: Gods Eye/AI hacking agents/TeleDisco/Blood Browser/Cyber Girl|d'],
   ['Missing/external','Native computer-use desktop control|x','Phone/Android device control|x',
   'Multi-user accounts/teams|x','Real-time voice conversation (PSTN/phone)|x',
   'Free uncensored video gen API (none verified)|x','Persistent disk on free tiers|x',
@@ -1365,7 +1370,8 @@ if(browserLib&&browserLib.toolDefinitions)for(const d of browserLib.toolDefiniti
 const tryLib=n=>{try{return require('./lib/'+n);}catch{return null;}};
 const fleetLib=tryLib('browser-fleet'),mediaLib=tryLib('media'),termLib=tryLib('terminal'),
  voiceCallLib=tryLib('voice-call'),voiceLocalLib=tryLib('voice-local'),
- secLib=tryLib('security-agent'),filmLib=tryLib('film-studio'),readerLib=tryLib('reader'),videoFeatLib=tryLib('video-features');
+ secLib=tryLib('security-agent'),filmLib=tryLib('film-studio'),readerLib=tryLib('reader'),videoFeatLib=tryLib('video-features'),
+ toolsRegLib=tryLib('tools-registry');
 let fleetMgr=null,termMgr=null,callMgr=null,voiceLocalClient=null;
 const V51_TOOLS=new Set();
 function registerV51(name,desc,params){if(TOOLS.some(t=>t.name===name))return;
@@ -1406,6 +1412,13 @@ if(videoFeatLib)for(const d of videoFeatLib.TOOLS)
 registerV51('top_apis','Top APIs tier view: S/A/B ranked catalog (docs/TOP_APIS.md)',
  {type:'object',properties:{tier:S,type:S,limit:{type:'number'}}});
 registerV51('routing_status','Provider routing mode + order (power-first S/A/B vs cheapest-surface)');
+/* --- v5.2 tools registry: scanned inventory, 60s cache so key/binary
+   installs show up without restart; env names only, never values --- */
+let toolsRegCache=null,toolsRegAt=0;
+function getToolsRegistry(){if(!toolsRegLib)return null;
+ if(!toolsRegCache||Date.now()-toolsRegAt>60000){
+  toolsRegCache=toolsRegLib.createRegistry({env:process.env});toolsRegAt=Date.now();}
+ return toolsRegCache;}
 WRITE_TOOLS.add('security_scan');WRITE_TOOLS.add('film_render');
 WRITE_TOOLS.add('browser_fleet_user_action');
 CODE_TOOLS.add('terminal_run');CODE_TOOLS.add('terminal_write');
@@ -1541,7 +1554,7 @@ function v51Status(){return{
  fleet:!!fleetLib,media:!!mediaLib,terminal:!!termLib,voiceCall:!!voiceCallLib,
  voiceLocal:!!voiceLocalLib,security:!!secLib,film:!!filmLib,reader:!!readerLib,videoFeatures:!!videoFeatLib,
  terminalPty:termMgr?termMgr.ptyAvailable():(termLib?undefined:null),
- routing:routingMode(),tools51:V51_TOOLS.size};}
+ routing:routingMode(),tools51:V51_TOOLS.size,toolsRegistry:!!toolsRegLib};}
 async function runToolV5(name,a={},ctx={}){const chatId=ctx.chatId||'default';
  const v51=await runToolV51(name,a,ctx);if(v51!==null)return v51;
  if(BROWSER_TOOLS.includes(name)){if(!browserLib)return{error:'lib/browser.js not present'};
@@ -1721,6 +1734,7 @@ const server=http.createServer(async(req,res)=>{
     if(url.pathname==='/realtime-client.js')return send(res,200,rtSnippet,'text/javascript');
     if(url.pathname==='/terminal-client.js')return send(res,200,termLib?termLib.CLIENT_SNIPPET:'/* terminal lib missing */','text/javascript');
     if(url.pathname==='/voice-call-client.js')return send(res,200,voiceCallLib?voiceCallLib.CLIENT_SNIPPET:'/* voice-call lib missing */','text/javascript');
+    if(url.pathname==='/tools-client.js')return send(res,200,toolsRegLib?toolsRegLib.CLIENT_SNIPPET:'/* tools-registry lib missing */','text/javascript');
     if(url.pathname.startsWith('/vendor/')){const vend={'/vendor/xterm.js':['@xterm/xterm/lib/xterm.js','text/javascript'],
       '/vendor/xterm.css':['@xterm/xterm/css/xterm.css','text/css'],
       '/vendor/addon-fit.js':['@xterm/addon-fit/lib/addon-fit.js','text/javascript']}[url.pathname];
@@ -1965,6 +1979,10 @@ const server=http.createServer(async(req,res)=>{
          return send(res,400,{error:'mode must be power-first or cheapest-surface'});
         state.routingMode=b.mode;saveState();audit('routing_mode',b.mode,'default');
         return send(res,200,routingPayload());}
+      if(url.pathname==='/api/tools'&&req.method==='GET'){
+        const reg=getToolsRegistry();
+        if(!reg)return send(res,503,{error:'lib/tools-registry.js not present'});
+        return reg.apiHandler(req,res);}
       if(url.pathname==='/api/fleet/status'&&req.method==='GET')
         return send(res,200,fleetLib?{...getFleet().status(),tasks:getFleet().listTasks({chatId:url.searchParams.get('chat')||undefined}),metrics:getFleet().metrics()}
          :{error:'lib/browser-fleet.js not present'});
@@ -2002,7 +2020,7 @@ const server=http.createServer(async(req,res)=>{
   }catch(e){return send(res,500,{error:String(e.message||e).slice(0,500)});}});
 if(rt)try{rt.attach(server);}catch{}
 try{const calls=getCalls();if(calls)calls.attach(server);}catch{}
-if(require.main===module)dbLoad().finally(()=>server.listen(PORT,()=>console.log('W Agent v5.1 on '+PORT+
+if(require.main===module)dbLoad().finally(()=>server.listen(PORT,()=>console.log('W Agent v5.2 on '+PORT+
   ' mode:'+MODE+' providers:'+(allConfigured().map(p=>p.id).join(',')||'none')+' catalog:'+CATALOG.length+' db:'+DB.kind+' chromium:'+!!chromePath())));
 /* ===== v3 scheduler tick (cron-like; only while awake) ===== */
 async function schedulerTick(now=Date.now()){const fired=[];
@@ -2027,4 +2045,4 @@ module.exports={server,runTool,browserOpen,browserSearch,PROVIDERS,CATALOG,catal
   isolationTest,createPlan,readPlan,spawnSubagents,runEvalV5,browserOpenV5,agentLoop,
   unifiedDiff,mediaRoutes,nextCron,getBrowserMgr,realtime:()=>rt,
   routedProviders,routingPayload,topApisPayload,v51Status,V51_TOOLS,
-  getFleet,getTerm,getCalls,getVoiceLocal,runToolV51};
+  getFleet,getTerm,getCalls,getVoiceLocal,runToolV51,getToolsRegistry};

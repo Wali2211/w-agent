@@ -1,15 +1,17 @@
-# W Agent v5.1 by Muhammed Wali
+# W Agent v5.2 by Muhammed Wali
 
 Private, mobile-first, **uncensored-first** task agent. **VPS-first**
 (Altare 4GB primary, always-on Docker stack); Render free is only a sleeping
 fallback. Default model chain is abliterated/uncensored providers only —
 filtered providers (OpenRouter/Groq) stay quarantined unless `ALLOW_FILTERED=1`.
 
-**v5.1.0 at a glance (verified by boot + tests, see below):**
-120-feature checklist (**90 done / 22 partial / 8 external** — `GET /api/features`),
-**161 tools**, **176-entry catalog** (`catalog.json` v4.3.2: 63 LLM, 15 search,
+**v5.2.0 at a glance (verified by boot + tests, see below):**
+125-feature checklist (**94 done / 23 partial / 8 external** — `GET /api/features`),
+**166 registered tools** in the Tools registry (161 agent-callable +
+UI-only/terminal-takeover entries; **★ Tools tab**, `GET /api/tools`),
+**179-entry catalog** (`catalog.json` v4.3.3: 63 LLM, 15 search,
 13 browser, 13 image, 15 video, 10 voice-STT, 13 voice-TTS, 8 embeddings,
-8 hosting, 5 database, 5 domain, 8 tool; tiers **S=12 / A=57 / B=107**),
+8 hosting, 5 database, 5 domain, 11 tool; tiers **S=12 / A=57 / B=110**),
 real Chromium browser + adblock, **browser fleet** (parallel tasks, takeover
 live view), **media studio + film DSL**, **own terminal** (xterm, takeover/
 handback), **live voice call** (mute/PTT/timer/transcript) + local voice,
@@ -46,6 +48,7 @@ backups: `scripts/backup.sh` / `scripts/restore.sh`.
 | `gpu` | `ollama` (local abliterated models; needs a GPU host) | GPU box |
 | `media-cpu` | `rembg` (CPU background removal) | 4GB (stop browser-worker first) |
 | `media-gpu` | `comfyui` (image/video generation) | GPU box only |
+| `blood-browser` | *(commented sketch)* Blood Browser public-pages lane | 4GB, optional |
 
 `Dockerfile` builds Node 20 + Chromium + ffmpeg + fonts, with **node-pty
 installed explicitly in a builder stage** (terminal PTY; slim builds skip it
@@ -79,7 +82,7 @@ boot stays light (~70MB RSS in mock boot).
 - **Memory**: long-term notes + MiniSearch/fuse recall, scoped per chat;
   optional local embeddings (transformers.js, partial — see size note).
   Cloud DB persistence (Upstash/Turso/Neon/Supabase/Mongo) — see below.
-- **Catalog/router**: 172 legitimate providers (search/filter in Catalog tab,
+- **Catalog/router**: 179 legitimate providers (search/filter in Catalog tab,
   one-tap add YOUR key to the AES-256-GCM vault, keyless providers
   auto-routed). Honest count: 1,000 legitimate free uncensored API keys do
   not exist; "1,636" is HF uncensored *models*, not keys. No mass accounts,
@@ -148,17 +151,45 @@ hosted voice is provider-filtered — the LLM brain stays uncensored.
   (`lib/video-features.js`, `docs/VIDEO_RESEARCH_2.md`): oEmbed identity,
   channel feed, claim/resource extraction with boundary flags.
 
+## v5.2 Tools registry + flagship panel (★ Tools tab)
+`lib/tools-registry.js` scans every installed tool live (lib tool-definition
+arrays + core tools parsed from `server.js`; 166 unique, 24 categories,
+tiers S=52/A=71/B=43) — never a hand-maintained list. `GET /api/tools`
+(owner session; `?q=&category=&status=&tier=`) returns per-tool
+status dots (🟢 installed/configured, 🟠 missing-key with the env names to
+set — values never leave the server), approval/UI-only flags, and the
+**flagship panel first**: **Bloodshot** film-studio install profile
+(`anomalyco/bloodshot`, MIT, v0.1.x; binary detection + render routing:
+3d → bloodshot native path-trace when installed, else media video-gen
+fallback; install on the Altare VPS, not Render free), **Blood Browser**
+(`context-dot-dev/blood-browser`, MIT, 26MB headless — optional
+low-memory reader/crawler lane + MCP; **pre-alpha, unaudited TLS:
+public pages only, no logins/secrets** — `docs/BLOOD_BROWSER.md`), and the
+interactive **browser fleet** (live view / takeover / handback / tabs;
+needs Chromium on the VPS, honest browser-lite degrade on Render).
+Client snippet served at `/tools-client.js` (`WAgentTools.render`,
+XSS-safe `textContent` only); Tools tab adds category/status/tier filters
++ Fleet/Media shortcuts. Catalog gained `blood-browser`,
+`gods-eye-view` (MIT public-feeds OSINT globe — public cameras only, not
+private CCTV) and `teledisco` (**backup-only** Telegram drive: beta +
+ToS risk, never the only copy), all tier B reference/selfhost,
+`models=[]` so they never enter LLM routing. AI hacking agents from the
+videos (ARTEX/Strix/PentAGI) stay reference-only — no offensive automation
+integrated; Cyber Girl's 11-tool list was not obtained (no transcript).
+Research: `docs/VIDEO_RESEARCH_3.md`. Tests: `tools-tests/` (8/8).
+
 ## Verify it yourself
 ```bash
 npm run check                      # server.js + all lib/*.js
 WAGENT_MOCK=1 AGENT_PASSWORD=test PORT=3847 node server.js
-curl localhost:3847/healthz        # version 5.1.0, catalog 172, features 120, tools 161
+curl localhost:3847/healthz        # version 5.2.0, catalog 179, features 125, tools 161
+curl -b cookies.txt localhost:3847/api/tools   # after login: 166 tools + flagship panel
 curl localhost:3847/api/features   # 401 until you POST /api/login
-npm test                           # + reader (19 tests)
+npm test                           # 103 tests incl. tools-tests (8)
 ```
 
 ## Honest limits
-- **Partial (22)**: local embeddings (optional dep), Chromium/fleet/
+- **Partial (23)**: local embeddings (optional dep), Chromium/fleet/
   screenshot/form-submit flows (need VPS Chromium + your approval), Devin PR
   flow, media/film rendering (free queues slow; local engines/GPU or paid
   keys for quality video), voice-call/local-voice provider hooks (need keys

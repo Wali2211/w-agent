@@ -1,12 +1,12 @@
 {
   "name": "w-agent",
-  "version": "5.1.0",
-  "description": "W Agent v5.1 by Muhammed Wali - uncensored agent, VPS primary (Altare 4GB), planner/subagents/memory/browser fleet/media/terminal/voice-call",
+  "version": "5.2.0",
+  "description": "W Agent v5.2 by Muhammed Wali - uncensored agent, VPS primary (Altare 4GB), planner/subagents/memory/browser fleet/media/terminal/voice-call/tools registry + flagship Bloodshot/Blood Browser panel",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "check": "node --check server.js && for f in lib/*.js; do node --check \"$f\" || exit 1; done",
-    "test": "node --test \"browser-tests/*.test.js\" \"realtime-tests/*.test.js\" \"fleet-tests/*.test.js\" \"media-tests/*.test.js\" \"terminal-tests/*.test.js\" \"voice-tests/*.test.js\" \"voice-call-tests/*.test.js\" \"video-tests/*.test.js\" \"reader-tests/*.test.js\" \"video2-tests/*.test.js\""
+    "test": "node --test \"browser-tests/*.test.js\" \"realtime-tests/*.test.js\" \"fleet-tests/*.test.js\" \"media-tests/*.test.js\" \"terminal-tests/*.test.js\" \"voice-tests/*.test.js\" \"voice-call-tests/*.test.js\" \"video-tests/*.test.js\" \"reader-tests/*.test.js\" \"video2-tests/*.test.js\" \"tools-tests/*.test.js\""
   },
   "engines": {
     "node": ">=18"

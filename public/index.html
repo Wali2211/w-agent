@@ -38,7 +38,7 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <nav><button data-tab="chat" class="on">Chat</button><button data-tab="tasks">Tasks</button>
 <button data-tab="connect">Connect</button><button data-tab="plugins">Plugins</button>
 <button data-tab="stack">Stack</button><button data-tab="files">Files</button>
-<button data-tab="providers">APIs</button><button data-tab="catalog">Catalog</button><button data-tab="fleet">Fleet</button>
+<button data-tab="providers">APIs</button><button data-tab="catalog">Catalog</button><button data-tab="fleet">Fleet</button><button data-tab="tools">★ Tools</button>
 <button data-tab="media">Media</button><button data-tab="terminal">Terminal</button>
 <button data-tab="call">Call</button><button data-tab="topapis">Top APIs</button>
 <button data-tab="traces">Traces</button><button data-tab="quota">Quota</button>
@@ -86,6 +86,22 @@ label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
 <div id="fleetStatus" class="small" style="margin:8px 0"></div>
 <img id="fleetFrame" alt="Fleet live view" style="max-width:100%;border:1px solid var(--line);border-radius:12px;display:none">
 <div id="fleetTasks"></div></section>
+<section id="tab-tools" class="hidden"><h3>★ Tools — every installed agent tool</h3>
+<p class="small">Flagship first: <b>Bloodshot</b> film studio install profile + <b>Blood Browser</b>
+(optional 26MB headless lane — pre-alpha, unaudited TLS: <b>public pages only, no logins/secrets</b>;
+guide <code>docs/BLOOD_BROWSER.md</code>) + interactive <b>browser fleet</b> (live view / takeover /
+handback / tabs). Dots: <span style="color:#16a34a">●</span> installed/configured ·
+<span style="color:#d97706">●</span> missing key/binary (hover for what to set).</p>
+<div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">
+<select id="toolsCat" title="Category"><option value="">All categories</option></select>
+<select id="toolsStatus" title="Status"><option value="">All statuses</option>
+<option>installed</option><option>configured</option><option>missing-key</option></select>
+<select id="toolsTier" title="Tier"><option value="">All tiers</option>
+<option>S</option><option>A</option><option>B</option></select>
+<button id="toolsRefresh">Refresh</button>
+<button id="toolsFleet">🛰 Fleet live view / takeover / tabs</button>
+<button id="toolsFilm">🎬 Bloodshot film studio</button></div>
+<div id="tools" class="small"></div></section>
 <section id="tab-media" class="hidden"><h3>🎬 Media Studio + Film</h3>
 <p class="small">Image/video gen+edit across free/local/paid routes (Pollinations keyless, AI Horde, Cloudflare, ComfyUI/SD-WebUI local, Venice/NanoGPT paid). Results save into this chat's media folder.</p>
 <div id="mediaProviders" class="small"></div>
@@ -172,6 +188,7 @@ scene outro duration=2
 <script src="/realtime-client.js"></script>
 <script src="/terminal-client.js"></script>
 <script src="/voice-call-client.js"></script>
+<script src="/tools-client.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 let providers=[],chatId=localStorage.getItem('wa_chat')||'default',history=JSON.parse(localStorage.getItem('wa_hist')||'[]'),
@@ -185,8 +202,8 @@ $('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();a
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 function showTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
- ['chat','tasks','connect','plugins','stack','files','providers','catalog','fleet','media','terminal','call','topapis','traces','quota','eval','features','subagents','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
- if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();if(t==='catalog')loadCatalog();if(t==='traces')loadTraces();if(t==='quota')loadQuota();if(t==='eval')loadEvalHist();if(t==='features')loadFeatures();if(t==='subagents')loadSubs();if(t==='fleet')loadFleet();if(t==='media')loadMedia();if(t==='terminal')initTerminal();if(t==='topapis')loadTopApis();}
+ ['chat','tasks','connect','plugins','stack','files','providers','catalog','fleet','tools','media','terminal','call','topapis','traces','quota','eval','features','subagents','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
+ if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();if(t==='catalog')loadCatalog();if(t==='traces')loadTraces();if(t==='quota')loadQuota();if(t==='eval')loadEvalHist();if(t==='features')loadFeatures();if(t==='subagents')loadSubs();if(t==='fleet')loadFleet();if(t==='tools')loadTools();if(t==='media')loadMedia();if(t==='terminal')initTerminal();if(t==='topapis')loadTopApis();}
 async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
  if(r.status===401){showLogin();throw new Error('login');}return r;}
 function showLogin(){$('login').classList.remove('hidden');$('app').classList.add('hidden');}
@@ -488,6 +505,24 @@ $('fleetRefresh').onclick=loadFleet;
 $('fleetSubmit').onclick=async()=>{const goal=$('fleetGoal').value.trim();if(!goal)return;
  const d=await uiTool('browser_fleet_submit',{goal});
  if(d&&d.error)alert(d.error);$('fleetGoal').value='';loadFleet();};
+/* ===== v5.2 UI: tools registry (flagship panel via /tools-client.js) ===== */
+let toolsCatsLoaded=false;
+async function loadTools(){const el=$('tools');
+ if(!window.WAgentTools){el.textContent='Tools client unavailable (/tools-client.js).';return;}
+ if(!toolsCatsLoaded){try{const d=await (await api('/api/tools')).json();
+   (d.categories||[]).forEach(c=>{const o=document.createElement('option');
+    o.value=c.category;o.textContent=c.category+' ('+c.tools.length+')';
+    $('toolsCat').appendChild(o);});toolsCatsLoaded=true;}catch{}}
+ const q=new URLSearchParams();
+ if($('toolsCat').value)q.set('category',$('toolsCat').value);
+ if($('toolsStatus').value)q.set('status',$('toolsStatus').value);
+ if($('toolsTier').value)q.set('tier',$('toolsTier').value);
+ const qs=q.toString();
+ await window.WAgentTools.render(el,'/api/tools'+(qs?'?'+qs:''));}
+['toolsCat','toolsStatus','toolsTier'].forEach(id=>$(id).onchange=loadTools);
+$('toolsRefresh').onclick=()=>{toolsCatsLoaded=false;$('toolsCat').innerHTML='<option value="">All categories</option>';loadTools();};
+$('toolsFleet').onclick=()=>showTab('fleet');
+$('toolsFilm').onclick=()=>showTab('media');
 async function loadMedia(){try{const r=await api('/api/media/providers?chat='+encodeURIComponent(chatId));
  const d=await r.json();
  $('mediaProviders').innerHTML=(d.providers||[]).map(p=>
