@@ -47,12 +47,13 @@ ENV NODE_ENV=production \
     CHROME_BIN=/usr/bin/chromium
 
 # System layer (cached unless WITH_CHROMIUM changes).
-# tini = PID 1 signal handling; curl = healthcheck; git/python3 = agent tools.
+# tini = PID 1 signal handling; curl = healthcheck; git/python3 = agent tools;
+# rclone (full builds) = v5.3 storage federation union/probes (docs/STORAGE_FEDERATION.md).
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl tini git python3 jq unzip procps \
     && if [ "$WITH_CHROMIUM" = "true" ]; then \
          apt-get install -y --no-install-recommends \
-           chromium ffmpeg fonts-liberation fonts-noto-core fonts-noto-color-emoji \
+           chromium ffmpeg rclone fonts-liberation fonts-noto-core fonts-noto-color-emoji \
            fonts-freefont-ttf libnss3 libatk-bridge2.0-0 libgtk-3-0 \
            libasound2 libxkbcommon0 libgbm1; \
        fi \

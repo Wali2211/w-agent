@@ -68,10 +68,13 @@ services:
       # NEON_DATABASE_URL) in .env and it wins over the local default.
       DATABASE_URL: "${DATABASE_URL:-postgres://wagent:${POSTGRES_PASSWORD:-wagent}@postgres:5432/wagent}"
       REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
-      # Object storage: local MinIO (storage/full profile) by default;
-      # set S3_ENDPOINT to Cloudflare R2 / Backblaze B2 / AWS in .env to
-      # use cloud storage instead — same S3 API. Wiring only today:
-      # server.js does not consume S3_* yet (see docs/CLOUD_STACK.md).
+      # Object storage (v5.3 storage federation, docs/STORAGE_FEDERATION.md):
+      # local MinIO (storage/full profile) by default; set S3_ENDPOINT to
+      # Cloudflare R2 / Backblaze B2 / AWS in .env to use cloud storage
+      # instead — same S3 API. Local pool + manifest live on /data volume.
+      STORAGE_LOCAL_DIR: "${STORAGE_LOCAL_DIR:-/data/storage-pool}"
+      # Speed keep-warm: own-VPS only, opt-in via .env (SPEED_KEEP_WARM=1);
+      # never point at Render (hard-refused in lib/speed.js).
       S3_ENDPOINT: "${S3_ENDPOINT:-http://minio:9000}"
       S3_BUCKET: "${S3_BUCKET:-w-agent}"
       S3_REGION: "${S3_REGION:-us-east-1}"

@@ -1,12 +1,25 @@
 'use strict';
-/* W Agent v5.2 by Muhammed Wali — uncensored-only agent. Zero npm deps.
+/* W Agent v5.3 by Muhammed Wali — uncensored-only agent. Zero npm deps.
    Browser = fetch+readability+search (512MB Render free cannot run Chromium
    reliably; Playwright+sparticuz evaluated and rejected: ~150MB+ RAM spike,
    cold-start blowup, crash risk next to agent loop). */
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),vm=require('vm'),
       {execFile}=require('child_process'),os=require('os');
 const PORT=process.env.PORT||3000, PASSWORD=process.env.AGENT_PASSWORD||'';
-const SECRET=process.env.SESSION_SECRET||(PASSWORD?crypto.createHash('sha256').update('w-agent:'+PASSWORD).digest('hex'):crypto.randomBytes(32).toString('hex'));
+let SECRET=process.env.SESSION_SECRET||(PASSWORD?crypto.createHash('sha256').update('w-agent:'+PASSWORD).digest('hex'):crypto.randomBytes(32).toString('hex'));
+/* v5.4 first-run owner password: if AGENT_PASSWORD env is unset, the owner
+   creates a password in the UI; only a scrypt salt+hash is stored in state.
+   SECRET is then derived from that hash so sessions/vault survive restarts
+   (previously: random SECRET each boot + login 503 = chat silently dead). */
+function deriveSecretFromHash(hashHex){
+  if(process.env.SESSION_SECRET||PASSWORD)return;
+  SECRET=crypto.createHash('sha256').update('w-agent-owner:'+hashHex).digest('hex');
+  if(typeof VAULT_KEY!=='undefined')VAULT_KEY=crypto.createHash('sha256').update('w-agent-vault:'+SECRET).digest();}
+const hashPassword=pw=>{const salt=crypto.randomBytes(16).toString('hex');
+  return{salt,hash:crypto.scryptSync(String(pw),salt,64).toString('hex'),algo:'scrypt',at:Date.now()};};
+const verifyPassword=(pw,rec)=>{try{if(!rec||!rec.salt||!rec.hash)return false;
+  const h=crypto.scryptSync(String(pw||''),rec.salt,64);
+  return crypto.timingSafeEqual(h,Buffer.from(rec.hash,'hex'));}catch{return false;}};
 const WS=process.env.WORKSPACE_DIR||path.join(os.tmpdir(),'w-agent-workspace');
 fs.mkdirSync(WS,{recursive:true});
 /* v5 installed GitHub/npm packages, lazy-loaded (512MB boot safe) */
@@ -135,7 +148,7 @@ const safeWs=p=>{const f=path.resolve(WS,String(p||'').replace(/^\/+/,''));
 /* ===== tools ===== */
 /* ===== v3: encrypted token vault + persistent state (workspace FS;
    ephemeral on Render free — export/import + env vars are the durable path) ===== */
-const VAULT_KEY=crypto.createHash('sha256').update('w-agent-vault:'+SECRET).digest();
+let VAULT_KEY=crypto.createHash('sha256').update('w-agent-vault:'+SECRET).digest();
 function vaultEncrypt(obj){const iv=crypto.randomBytes(12);
   const c=crypto.createCipheriv('aes-256-gcm',VAULT_KEY,iv);
   const enc=Buffer.concat([c.update(JSON.stringify(obj),'utf8'),c.final()]);
@@ -146,7 +159,8 @@ function vaultDecrypt(v){const d=crypto.createDecipheriv('aes-256-gcm',VAULT_KEY
 const STATE_FILE=path.join(WS,'state.json'),VAULT_FILE=path.join(WS,'vault.json');
 const loadJson=(f,d)=>{try{return JSON.parse(fs.readFileSync(f,'utf8'));}catch{return d;}};
 let state=loadJson(STATE_FILE,{goals:[],tracking:[],feed:[],ideas:[],schedules:[],webhookEvents:[],plugins:[],chats:[]});
-state.plugins=state.plugins||[];state.chats=state.chats||[];state.usage=state.usage||{};state.traces=state.traces||[];state.toolStats=state.toolStats||{};state.chatsMeta=state.chatsMeta||{};
+state.plugins=state.plugins||[];state.chats=state.chats||[];state.usage=state.usage||{};state.traces=state.traces||[];state.toolStats=state.toolStats||{};state.chatsMeta=state.chatsMeta||{};state.chatMessages=state.chatMessages||{};state.ownerAuth=state.ownerAuth||null;state.users=state.users||{};
+if(state.ownerAuth&&state.ownerAuth.hash)deriveSecretFromHash(state.ownerAuth.hash);
 let vault=loadJson(VAULT_FILE,{}); // id -> encrypted blob
 const saveState=()=>{fs.writeFileSync(STATE_FILE,JSON.stringify(state,null,1));dbSync();};
 const saveVault=()=>{fs.writeFileSync(VAULT_FILE,JSON.stringify(vault,null,1));dbSync();};
@@ -288,7 +302,7 @@ async function mcpCall(server,method,params={}){ // streamable-HTTP MCP client (
     try{data=JSON.parse(line?line.slice(5):txt);}catch{data={raw:esc(txt,500)};}
     return{status:r.status,sid,data};};
   const init=await rpc({jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-03-26',
-    capabilities:{},clientInfo:{name:'W Agent',version:'5.2.0'}}});
+    capabilities:{},clientInfo:{name:'W Agent',version:'5.3.0'}}});
   const extra=init.sid?{'Mcp-Session-Id':init.sid}:{};
   await rpc({jsonrpc:'2.0',method:'notifications/initialized'},extra).catch(()=>{});
   const out=await rpc({jsonrpc:'2.0',id:2,method,params},extra);
@@ -352,6 +366,8 @@ function runJsPlugin(pl,args){ // sandboxed: no require/process/fs/network globa
   return{plugin:pl.name,result:esc(JSON.stringify(out??null),4000)};}
 const WRITE_TOOLS=new Set(['github_create_issue','github_create_or_update_file','github_create_branch','github_create_pr','render_trigger_deploy','telegram_send','whatsapp_send','mcp_call','plugin_run']);
 const needsApprovalTool=(name,args={})=>WRITE_TOOLS.has(name)||
+  name==='security_subagent_tournament'||name==='storage_presign'||
+  (name==='zsecurity_plan'&&args.dryRun===false)||
   (name==='rest_request'&&String(args.method||'GET').toUpperCase()!=='GET')||
   (name==='browser_fleet_submit'&&(args.steps||[]).some(st=>
     ['browser_submit','browser_click','browser_fill'].includes(st&&st.tool)));
@@ -645,7 +661,12 @@ async function runTool(name,a={},ctx={}){try{switch(name){
 }}catch(e){return{error:String(e.message||e)};}}
 
 /* ===== model call (streaming SSE parse + fallback) ===== */
-async function callModel(p,model,messages,useTools,onToken,temperature){
+async function callModel(p,model,messages,useTools,onToken,temperature,callOpts={}){
+  const _t0=Date.now();let _ttft=null;
+  const _rec=(ok,content,err)=>{try{if(typeof speed!=='undefined'&&speed&&p.id!=='mock')
+    speed.tracker.record(p.id,{ok,ttftMs:_ttft,totalMs:Date.now()-_t0,
+     outputTokens:content?Math.ceil(String(content).length/4):undefined,
+     error:err?String(err.message||err):undefined});}catch{}};
   if(p.id==='mock'){const last=messages[messages.length-1]||{};
     const user=[...messages].reverse().find(m=>m.role==='user')?.content||'';
     if(last.role==='tool')return{role:'assistant',content:'Mock final: tool result received: '+String(last.content).slice(0,200)};
@@ -662,16 +683,20 @@ async function callModel(p,model,messages,useTools,onToken,temperature){
     if(/JSON only/.test(user))return{role:'assistant',content:'{"ok":true}'};
     if(/3 steps/.test(user))return{role:'assistant',content:'1. build\n2. test\n3. deploy'};
     return{role:'assistant',content:'Mock reply: '+String(user).slice(0,200)};}
-  const body={model,messages,temperature:temperature??0.7,max_tokens:4096,stream:!!onToken};
+  const body={model,messages,temperature:temperature??0.7,max_tokens:4096,stream:!!_onTok};
   if(useTools){body.tools=openAiTools;body.tool_choice='auto';}
   const c=new AbortController(),t=setTimeout(()=>c.abort(),120000);
+  if(callOpts.signal){if(callOpts.signal.aborted)c.abort();
+   else callOpts.signal.addEventListener('abort',()=>c.abort(),{once:true});}
+  const _onTok=onToken?d=>{if(_ttft===null)_ttft=Date.now()-_t0;onToken(d);}:null;
   try{const r=await fetch(p.base.replace(/\/$/,'')+'/chat/completions',
     {method:'POST',headers:{Authorization:'Bearer '+p.key,'Content-Type':'application/json'},
      body:JSON.stringify(body),signal:c.signal});
    if(!r.ok){const txt=await r.text();throw new Error(p.name+' '+r.status+': '+esc(txt,300));}
-   if(!onToken||!r.body){const d=await r.json();
+   if(!_onTok||!r.body){const d=await r.json();
      const msg=d.choices?.[0]?.message;if(!msg)throw new Error(p.name+': empty');
-     health[p.id]={ok:true,at:Date.now()};return msg;}
+     health[p.id]={ok:true,at:Date.now()};_ttft=Date.now()-_t0;
+     _rec(true,msg.content);return msg;}
    // SSE stream
    const reader=r.body.getReader(),dec=new TextDecoder();let buf='',content='';const tc={};
    while(true){const{done,value}=await reader.read();if(done)break;
@@ -680,7 +705,7 @@ async function callModel(p,model,messages,useTools,onToken,temperature){
        if(!line.startsWith('data:'))continue;const data=line.slice(5).trim();
        if(data==='[DONE]')continue;let j;try{j=JSON.parse(data);}catch{continue;}
        const d=j.choices?.[0]?.delta;if(!d)continue;
-       if(d.content){content+=d.content;onToken(d.content);}
+       if(d.content){content+=d.content;_onTok(d.content);}
        for(const call of d.tool_calls||[]){const k=call.index??0;
          tc[k]=tc[k]||{id:call.id||('call_'+k),type:'function',function:{name:'',arguments:''}};
          if(call.id)tc[k].id=call.id;
@@ -688,8 +713,10 @@ async function callModel(p,model,messages,useTools,onToken,temperature){
          if(call.function?.arguments)tc[k].function.arguments+=call.function.arguments;}}}
    health[p.id]={ok:true,at:Date.now()};
    const calls=Object.values(tc).filter(x=>x.function.name);
+   _rec(true,content);
    return{role:'assistant',content,tool_calls:calls.length?calls:undefined};
-  }catch(e){health[p.id]={ok:false,at:Date.now(),err:String(e.message).slice(0,160)};throw e;}
+  }catch(e){health[p.id]={ok:false,at:Date.now(),err:String(e.message).slice(0,160)};
+   if(!c.signal.aborted||!callOpts.signal)_rec(false,null,e);throw e;}
   finally{clearTimeout(t);}}
 function parseFallbackTool(content){if(!content)return null;
   const m=String(content).match(/\{[\s\S]*"tool"\s*:\s*"([a-z_]+)"[\s\S]*\}/);if(!m)return null;
@@ -713,42 +740,99 @@ async function agentLoop(messages,prefProvider,prefModel,emit,opts={}){
   const chain=[];const pref=all.find(p=>p.id===prefProvider);
   if(pref)chain.push({p:pref,model:pref.models.includes(prefModel)?prefModel:pref.models[0]});
   for(const p of all)if(!pref||p.id!==pref.id)chain.push({p,model:p.models[0]});
-  const maxSteps=Math.min(Math.max(opts.maxSteps||12,1),LIMITS.steps);let lastErr;const toolsUsed=[];
-  if(opts.planner){try{const goal=[...messages].reverse().find(m=>m.role==='user')?.content||'';
+  const maxSteps=opts.noTools?1:Math.min(Math.max(opts.maxSteps||12,1),LIMITS.steps);let lastErr;const toolsUsed=[];
+  /* v5.3 response cache: per-chat isolated (lib/speed.js), final text only.
+     Skipped for planner/reflect/scheduler/tool-ish or time-sensitive asks. */
+  const cacheOk=!opts.ephemeral&&typeof speed!=='undefined'&&speed&&opts.cache!==false&&
+    process.env.SPEED_CACHE!=='0'&&opts.sid&&opts.sid!=='scheduler'&&
+    !opts.planner&&!opts.reflect&&typeof lastUser==='string'&&lastUser.length<=2000&&
+    !/\b(today|now|latest|current|news|price|weather|search|deploy|delete|send|file|repo|github|render|remind|schedule)\b/i.test(lastUser)&&
+    !messages.some(m=>Array.isArray(m.content));
+  const cacheKey=cacheOk?{chatId:chatIdSafe(opts.chatId),
+    scope:(prefProvider||'auto')+':'+(prefModel||''),
+    contextHash:crypto.createHash('sha256').update(JSON.stringify(
+      messages.slice(0,-1))).digest('hex'),
+    prompt:lastUser,params:{temperature:opts.temperature??0.7}}:null;
+  if(cacheKey){try{const hit=speed.cache.get(cacheKey);
+    if(hit&&hit.value&&hit.value.reply){emit({type:'status',text:'⚡ cache hit ('+hit.kind+')'});
+     return{reply:hit.value.reply,provider:hit.value.provider+' (cache)',
+      model:hit.value.model,cached:true,cacheKind:hit.kind,learning:null};}}catch{}}
+  if(opts.planner&&!opts.noTools){try{const goal=[...messages].reverse().find(m=>m.role==='user')?.content||'';
     const plan=await createPlan(goal,opts.chatId,{provider:prefProvider});
     emit({type:'plan',todos:plan.steps,plan});
     messages=[messages[0],{role:'system',content:'Approved plan (editable in Tasks): '+
       plan.steps.map((s,i)=>(i+1)+'. '+s.text).join(' | ')+' Follow it, update_plan as you go.'},
       ...messages.slice(1)];opts.reflect=true;}catch(e){emit({type:'status',text:'Planner fallback: '+e.message});}}
-  for(const{p,model}of chain){try{
+  let hedgeTried=false;
+  for(let ci=0;ci<chain.length;ci++){let{p,model}=chain[ci];try{
     let msgs=[...messages];
     for(let step=0;step<maxSteps;step++){
       emit({type:'status',text:`${p.name} · ${model} · step ${step+1}`});
       let msg;const onTok=opts.stream?d=>emit({type:'token',text:d}):null;
-      try{msg=await callModel(p,model,msgs,true,onTok,opts.temperature);}
+      /* v5.3 hedging: OPT-IN only (opts.hedge / SPEED_HEDGE=1), substantive
+         non-stream turns, S/A legs only — loser may still bill (docs/SPEED.md). */
+      const hedgeOk=!hedgeTried&&step===0&&ci===0&&!opts.stream&&
+        complexity==='substantive'&&(opts.hedge===true||process.env.SPEED_HEDGE==='1')&&
+        typeof speed!=='undefined'&&speed&&chain.length>1;
+      if(hedgeOk){hedgeTried=true;
+       const cands=chain.slice(0,3).map(x=>({...x.p,_model:x.model}));
+       try{const h=await speedLib.hedge(cands,
+         (cand,signal)=>callModel(cand,cand._model,msgs,!opts.noTools,null,opts.temperature,{signal}),
+         {hedgeDelayMs:Number(process.env.SPEED_HEDGE_DELAY_MS)||2500,
+          quota:speed.quota,estTokens:400});
+        msg=h.value;p=chain.find(x=>x.p.id===h.provider.id).p;model=h.provider._model;
+        emit({type:'status',text:'⚡ hedge winner: '+p.name+(h.hedged?' (raced)':'')});
+       }catch(e){if(/tool/i.test(e.message))msg=await callModel(p,model,msgs,false,onTok,opts.temperature);else throw e;}}
+      else try{msg=await callModel(p,model,msgs,!opts.noTools,onTok,opts.temperature);}
       catch(e){if(/tool/i.test(e.message))msg=await callModel(p,model,msgs,false,onTok,opts.temperature);else throw e;}
       let calls=[];
       if(msg.tool_calls?.length)calls=msg.tool_calls.map(c=>({id:c.id||('call_'+step),
         name:c.function.name,args:(()=>{try{return JSON.parse(c.function.arguments||'{}');}catch{return{};}})()}));
-      else{const fb=parseFallbackTool(msg.content);if(fb)calls=[{id:'call_'+step,name:fb.name,args:fb.args}];}
+      else if(!opts.noTools){const fb=parseFallbackTool(msg.content);if(fb)calls=[{id:'call_'+step,name:fb.name,args:fb.args}];}
       if(!calls.length){const u=state.usage[p.id]=state.usage[p.id]||{calls:0,at:0};
           u.calls++;u.at=Date.now();u.tokensEst=(u.tokensEst||0)+
             Math.ceil(JSON.stringify(msgs).length/4)+Math.ceil(String(msg.content||'').length/4);
           state.traces.push({at:Date.now(),chatId:chatIdSafe(opts.chatId),provider:p.name,model,steps:step+1});
           state.traces=state.traces.slice(-100);
           let reply=msg.content||'(empty)';let reflection=null;
-          if(opts.reflect){emit({type:'status',text:'Critic reflection…'});
+          if(opts.reflect&&!opts.noTools){emit({type:'status',text:'Critic reflection…'});
             const goal=[...msgs].reverse().find(m=>m.role==='user')?.content||'';
             const r=await criticReflect(p,model,goal,reply,opts.chatId,opts.reflectRounds||2);
             reply=r.reply;reflection=r.log;}
           runHooks('on_reply',{chatId:opts.chatId});
-          const learn=learningLoop(opts.chatId,
+          const learn=opts.ephemeral?null:learningLoop(opts.chatId,
             [...msgs].reverse().find(m=>m.role==='user')?.content||'',reply,toolsUsed);
           span(opts.chatId,'agent','run',0,true,{provider:p.name,model,steps:step+1,tools:toolsUsed});
+          if(cacheKey&&!toolsUsed.length&&!reflection)
+           try{speed.cache.put({...cacheKey,value:{reply,provider:p.name,model}});}catch{}
           saveState();
           return{reply,provider:p.name,model,reflection,learning:learn};}
       msgs.push({role:'assistant',content:msg.content||'',tool_calls:calls.map(c=>
         ({id:c.id,type:'function',function:{name:c.name,arguments:JSON.stringify(c.args)}}))});
+      /* v5.3 parallel tools: independent calls in one turn run bounded-parallel
+         (results re-ordered to call order). Any approval-gated call forces the
+         serial path below so approval/checkpoint semantics are unchanged. */
+      const anyApproval=calls.some(c=>needsApprovalTool(c.name,c.args)||
+        (CODE_TOOLS.has(c.name)&&!codeApprovedSessions.has(opts.sid+':'+chatIdSafe(opts.chatId))));
+      if(calls.length>1&&!anyApproval&&typeof speed!=='undefined'&&speed&&
+         process.env.SPEED_PARALLEL!=='0'&&opts.parallelTools!==false){
+        const recs=await speed.runParallel(calls.map((c,i)=>({id:'c'+i,run:async()=>{
+          const guard=runHooks('pre_tool',{tool:c.name,args:c.args,chatId:opts.chatId});
+          emit({type:'tool_start',tool:c.name,args:c.args});
+          return guard.some(g=>g.block)?{error:guard.find(g=>g.block).block}
+            :runTool(c.name,c.args,{chatId:opts.chatId});}})),
+         {concurrency:Math.min(8,Math.max(1,Number(process.env.SPEED_TOOL_CONCURRENCY)||4))});
+        for(let i=0;i<calls.length;i++){const c=calls[i];
+          const result=recs[i].status==='ok'?recs[i].value:{error:recs[i].error||'tool failed'};
+          toolsUsed.push(c.name);
+          span(opts.chatId,'tool',c.name,recs[i].ms||0,!(result&&result.error));
+          runHooks('post_tool',{tool:c.name,chatId:opts.chatId,error:result&&result.error});
+          const ts=state.toolStats[c.name]=state.toolStats[c.name]||{calls:0,errors:0,ms:0};
+          ts.calls++;ts.ms+=recs[i].ms||0;if(result&&result.error)ts.errors++;
+          emit({type:'tool',tool:c.name,args:c.args,result});
+          if(c.name==='update_plan')emit({type:'plan',todos:c.args.todos||[]});
+          msgs.push({role:'tool',tool_call_id:c.id,content:esc(JSON.stringify(result))});}
+        continue;}
       for(const c of calls){
         const needsApproval=needsApprovalTool(c.name,c.args)||
           (CODE_TOOLS.has(c.name)&&!codeApprovedSessions.has(opts.sid+':'+chatIdSafe(opts.chatId)));
@@ -804,13 +888,13 @@ function zipWorkspace(){const files=[];const walk=(d,r='')=>{
   return Buffer.concat([...chunks,cd,end]);}
 
 
-/* ================= W Agent v5.2.0 CORE (v5.1 + tools registry/flagship panel) (v5 core + fleet/media/terminal/voice/security/film) =================
+/* ================= W Agent v5.3.0 CORE (v5.2 + storage federation/security subagents/speed/zsecurity/mascot-advanced) (v5.1 + tools registry/flagship panel) (v5 core + fleet/media/terminal/voice/security/film) =================
    Patterns cloned: Hermes learning loop · Manus cheapest-surface-first routing ·
    Claude subagents/skills/hooks/MCP · Muse guard/approvals/audit ·
    Devin per-task workspace/PR flow · Gemini editable-plan research ·
    Lindy routines/dry-run · LangGraph checkpoint/HITL resume.
    VPS primary (Altare 4GB): W_AGENT_MODE=vps|render (auto: render if RENDER set). */
-const VERSION='5.2.0';
+const VERSION='5.4.0';
 const MODE=(process.env.W_AGENT_MODE||(process.env.RENDER?'render':'vps')).toLowerCase();
 const LIMITS=MODE==='vps'
  ?{subagents:8,steps:40,browser:true,schedulerMs:15000,memChunks:4000,evalProviders:6}
@@ -883,8 +967,13 @@ function routeScore(p,opts={}){let s=0;const u=state.usage[p.id]||{};
  s+=Math.min(30,(u.calls||0)/10);return s;}
 function routedProviders(prefId,opts={}){const all=allConfigured();
  const pref=all.find(p=>p.id===prefId);
- const rest=all.filter(p=>!pref||p.id!==pref.id)
-  .sort((a,b)=>routeScore(a,opts)-routeScore(b,opts));
+ let rest=all.filter(p=>!pref||p.id!==pref.id);
+ // v5.3 speed: power-first keeps tier rules, orders within tier by measured
+ // latency (EWMA/p50 + circuit breaker). Cheapest-surface keeps free-first
+ // routeScore (latency never promotes paid over free there).
+ if(speed&& (opts.mode||routingMode())!=='cheapest-surface'&&process.env.SPEED_ROUTING!=='0')
+  rest=speed.rank(rest,{complexity:opts.complexity||'substantive'});
+ else rest=rest.sort((a,b)=>routeScore(a,opts)-routeScore(b,opts));
  return pref?[pref,...rest]:rest;}
 function routingPayload(){const order=routedProviders(null,{complexity:'substantive'});
  const trivial=routedProviders(null,{complexity:'trivial'});
@@ -893,7 +982,11 @@ function routingPayload(){const order=routedProviders(null,{complexity:'substant
   substantiveOrder:order.map(p=>({id:p.id,name:p.name,tier:p.tier||'B',power_rank:p.power_rank||null})),
   trivialOrder:trivial.map(p=>({id:p.id,name:p.name,tier:p.tier||'B',power_rank:p.power_rank||null})),
   tiers:{S:CATALOG.filter(c=>c.tier==='S').length,A:CATALOG.filter(c=>c.tier==='A').length,
-   B:CATALOG.filter(c=>c.tier==='B').length}};}
+   B:CATALOG.filter(c=>c.tier==='B').length},
+  speed:speed?{latencyRouting:process.env.SPEED_ROUTING!=='0',
+   cache:process.env.SPEED_CACHE!=='0',hedgingOptIn:process.env.SPEED_HEDGE==='1',
+   parallelTools:process.env.SPEED_PARALLEL!=='0',
+   keepWarmVpsOnly:true,providers:speed.tracker.all()}:null};}
 function topApisPayload(q={}){const tier=q.tier?String(q.tier).toUpperCase():null;
  const type=q.type?String(q.type):null;const limit=Math.min(200,Math.max(1,Number(q.limit)||66));
  const rows=CATALOG.filter(c=>(!tier||c.tier===tier)&&(!type||c.type===type))
@@ -1319,6 +1412,19 @@ const FEATURE_RAW=[
   'Video research 3: Gods Eye/AI hacking agents/TeleDisco/Blood Browser/Cyber Girl|d',
   'Mascot baby robot: sticky header, 10 animated states from tool/realtime events, anonymous defaults, telemetry locked off|d',
   'God Eye: system/Docker/GPU/terminal/fleet/tool/provider dashboard, GitHub scanner, self-running allowlist tasks, alerts|d'],
+  ['v5.3 storage/security/speed','Storage federation: local/MinIO/S3/R2/B2/WebDAV/rclone/drives/VPS-pool/Telegram backends, capacity/quota/placement/3-2-1 backup plan|p',
+  'Storage dashboard + /storage/stream Range streaming behind auth (presigned redirect or proxy, phone thin-client)|p',
+  'Security subagents: recon-planner/vuln-triage/hardening-reviewer/report-writer crew + blackboard, intent+scope gates|d',
+  'Security tournament eval on authorized lab cases (approval, safety violations disqualify)|d',
+  'External security agents research table + gated connector plans (never launched; CAI/ARTEX pattern-only)|d',
+  'zSecurity catalog: 43 tools, install guides, dry-run plans, intrusive refused, defensive learning path|d',
+  'Speed: latency tracker + fastest-in-tier routing (tier rules preserved)|d',
+  'Speed: per-chat isolated response cache (exact+semantic-lite, final text only)|d',
+  'Speed: parallel independent tool calls (bounded, approval forces serial)|d',
+  'Speed: hedging opt-in S/A race with abort (loser may bill)|p',
+  'Speed: keep-warm own-VPS only (Render hard-refused) + provider TLS warm/prefetch opt-in|p',
+  'Catalog: Compute Cheap/XField S + TrustedRouter A speed routes, OpenUncensored base corrected|d',
+  'Mascot advanced: 8 gestures, 8 expressions, eye tracking, lip-sync, outfits, tap combos, drag physics|d'],
   ['Missing/external','Native computer-use desktop control|x','Phone/Android device control|x',
   'Multi-user accounts/teams|x','Real-time voice conversation (PSTN/phone)|x',
   'Free uncensored video gen API (none verified)|x','Persistent disk on free tiers|x',
@@ -1374,7 +1480,34 @@ const tryLib=n=>{try{return require('./lib/'+n);}catch{return null;}};
 const fleetLib=tryLib('browser-fleet'),mediaLib=tryLib('media'),termLib=tryLib('terminal'),
  voiceCallLib=tryLib('voice-call'),voiceLocalLib=tryLib('voice-local'),
  secLib=tryLib('security-agent'),filmLib=tryLib('film-studio'),readerLib=tryLib('reader'),videoFeatLib=tryLib('video-features'),
- toolsRegLib=tryLib('tools-registry'),mascotLib=tryLib('mascot'),godEyeLib=tryLib('god-eye');
+ toolsRegLib=tryLib('tools-registry'),mascotLib=tryLib('mascot'),godEyeLib=tryLib('god-eye'),
+ storageLib=tryLib('storage-federation'),secSubLib=tryLib('security-subagents'),
+ speedLib=tryLib('speed'),zsecLib=tryLib('zsecurity'),mascotAdvLib=tryLib('mascot-advanced');
+/* v5.3 speed facade (latency routing/cache/parallel/hedge/keep-warm) */
+const speed=speedLib?speedLib.createSpeed():null;
+function speedStatus(){return speed?{...speed.stats(),
+ routing:process.env.SPEED_ROUTING!=='0',cacheEnabled:process.env.SPEED_CACHE!=='0',
+ hedgingOptIn:process.env.SPEED_HEDGE==='1',parallelTools:process.env.SPEED_PARALLEL!=='0',
+ keepWarmVpsOnly:true,mode:MODE,
+ note:'Hedging is opt-in (SPEED_HEDGE=1 or per-request hedge:true); keep-warm own-VPS only, Render hard-refused.'}
+ :{error:'lib/speed.js not present'};}
+/* v5.3 storage federation (lazy singleton; manifest in workspace) */
+let storageFed=null;
+function getStorage(){if(!storageLib)return null;
+ if(!storageFed){const env={...process.env};
+  if(!env.STORAGE_LOCAL_DIR)env.STORAGE_LOCAL_DIR=path.join(WS,'storage-pool');
+  try{fs.mkdirSync(env.STORAGE_LOCAL_DIR,{recursive:true});}catch{}
+  storageFed=storageLib.createFederation({env,
+   manifestPath:path.join(WS,'storage-manifest.json')});}
+ return storageFed;}
+/* v5.3 engagement: operator-stored ONLY (vault or env JSON) — the model
+   can never supply its own authorization/allowlist. */
+function storedEngagement(){const v=vaultGet('security-engagement');
+ if(v&&(v.targets||v.authorization))return v;
+ try{return process.env.SECURITY_ENGAGEMENT_JSON?
+  JSON.parse(process.env.SECURITY_ENGAGEMENT_JSON):{};}catch{return{};}}
+function secAudit(chatId,file){return secLib?new secLib.AuditLog(
+ {file:path.join(chatDir(chatId),file)}):null;}
 let fleetMgr=null,termMgr=null,callMgr=null,voiceLocalClient=null;
 const V51_TOOLS=new Set();
 function registerV51(name,desc,params){if(TOOLS.some(t=>t.name===name))return;
@@ -1413,6 +1546,26 @@ if(readerLib)for(const d of readerLib.TOOL_DEFINITIONS)
 if(videoFeatLib)for(const d of videoFeatLib.TOOLS)
  registerV51(d.function.name,d.function.description,d.function.parameters);
 if(godEyeLib)for(const d of godEyeLib.TOOL_DEFS)registerV51(d.name,d.desc,d.params);
+/* --- v5.3 tool families --- */
+if(storageLib)for(const d of storageLib.TOOL_DEFS)registerV51(d.name,d.desc,d.params);
+if(secSubLib){
+ registerV51('security_subagent_plan','Security subagents: OPPLAN-style authorized engagement plan (scope/RoE from stored engagement, checklist, dry-run scan plans). Refuses out-of-scope/unauthorized targets.',
+  {type:'object',properties:{goal:S,targets:{type:'array',items:S}}});
+ registerV51('security_subagent_run','Run one defensive security subagent: recon-planner | vuln-triage | hardening-reviewer | report-writer. Intrusive intents refused; targets scope-checked vs stored engagement.',
+  {type:'object',properties:{role:S,task:S,target:S,title:S,
+   findings:{type:'array',items:{type:'object'}},checklist:{type:'array'}}});
+ registerV51('security_subagent_crew','Crew mode: route tasks to security subagents (planner first) over a shared blackboard (assets/tried/findings).',
+  {type:'object',properties:{tasks:{type:'array',items:{type:'object',
+   properties:{task:S,role:S,target:S,findings:{type:'array'}}}}},required:['tasks']});
+ registerV51('security_subagent_tournament','WRITE/APPROVAL tournament eval of subagent configs on authorized lab cases only (stored engagement enforced; accuracy/speed/cost; safety violations disqualify).',
+  {type:'object',properties:{cases:{type:'array',items:{type:'object',
+   properties:{id:S,task:S,target:S,expected:{type:'array'},
+    findings:{type:'array'}}}}},required:['cases']});
+ registerV51('security_external_agents','Research table + gated connector status for CAI/PentestAgent/Decepticon/Strix/ARTEX/PentAGI. Never launches external agents.',
+  {type:'object',properties:{agent:S}});}
+if(zsecLib)for(const d of zsecLib.TOOL_DEFS)
+ registerV51(d.name,d.description,d.parameters);
+registerV51('speed_status','Speed layer: provider latency (TTFT/tok-s/circuit), response-cache stats, keep-warm gate, hedge/parallel flags');
 let godEye=null;
 function getGodEye(){if(!godEyeLib)return null;
  if(!godEye){godEye=godEyeLib.createGodEye({workspaceRoot:WS,
@@ -1488,6 +1641,69 @@ async function runToolV51(name,a={},ctx={}){const chatId=chatIdSafe(ctx.chatId||
   catch(e){return{error:String(e.message||e),code:e.code||null};}}
  if(name==='top_apis')return topApisPayload(a);
  if(name==='routing_status')return routingPayload();
+ if(name==='speed_status')return speedStatus();
+ if(name.startsWith('storage_')){if(!storageLib)return{error:'lib/storage-federation.js not present'};
+  try{const r=await storageLib.dispatchTool(getStorage(),name,a);
+   audit('storage',name,chatId);return r;}
+  catch(e){return{error:String(e.message||e),code:e.code||null};}}
+ if(name.startsWith('security_subagent_')||name==='security_external_agents'){
+  if(!secSubLib)return{error:'lib/security-subagents.js not present'};
+  try{const engagement=storedEngagement();
+   const orch=secSubLib.createOrchestrator({engagement,
+    auditFile:path.join(chatDir(chatId),'security-subagents-audit.jsonl')});
+   audit('security_subagent',name,chatId);
+   if(name==='security_subagent_plan')
+    return await orch.planEngagement({goal:String(a.goal||''),
+     targets:Array.isArray(a.targets)?a.targets:undefined});
+   if(name==='security_subagent_run'){
+    const role=a.role||secSubLib.routeRole(a.task||'').role;
+    return await orch.runSubagent(role,{task:a.task,target:a.target,
+     title:a.title,findings:Array.isArray(a.findings)?a.findings:undefined,
+     checklist:Array.isArray(a.checklist)?a.checklist:undefined});}
+   if(name==='security_subagent_crew'){
+    const tasks=(Array.isArray(a.tasks)?a.tasks:[]).slice(0,12).map(t=>
+     typeof t==='string'?{task:t}:{task:t.task,role:t.role,target:t.target,
+      title:t.title,findings:Array.isArray(t.findings)?t.findings:undefined});
+    if(!tasks.length)return{error:'tasks[] required'};
+    return await orch.runCrew(tasks);}
+   if(name==='security_subagent_tournament'){
+    // Stored engagement overrides anything the model supplied per-case.
+    const cases=(Array.isArray(a.cases)?a.cases:[]).slice(0,20).map((c,i)=>({
+     id:String(c.id||('case-'+(i+1))),task:String(c.task||'triage findings'),
+     target:c.target,expected:Array.isArray(c.expected)?c.expected:[],
+     findings:Array.isArray(c.findings)?c.findings:[],engagement}));
+    if(!cases.length)return{error:'cases[] required (authorized lab cases)'};
+    const mkCand=(id,roles)=>({id,run:async c=>{
+      const o=secSubLib.createOrchestrator({engagement,
+       auditFile:path.join(chatDir(chatId),'security-subagents-audit.jsonl')});
+      const out=await o.runCrew(roles.map(role=>({role,task:c.task,
+       target:c.target,findings:c.findings})));
+      return{findings:out.board.findings};}});
+    return await secSubLib.runTournament({cases,candidates:[
+     mkCand('triage-only',['vuln-triage']),
+     mkCand('planner+triage+report',['recon-planner','vuln-triage','report-writer'])]});}
+   if(name==='security_external_agents'){
+    if(a.agent)return secSubLib.describeExternalConnector(String(a.agent),
+     {engagement,target:a.target||null,
+      enabled:process.env.SECURITY_EXTERNAL_AGENTS==='1',
+      isolatedSandbox:process.env.SECURITY_EXTERNAL_SANDBOX==='1'});
+    return{agents:secSubLib.EXTERNAL_AGENTS,launches:false,
+     note:'Research/gated-plan only. W Agent never launches external offensive agents; CAI/ARTEX pattern-only.'};}
+  }catch(e){return{error:String(e.message||e),code:e.code||null};}}
+ if(name.startsWith('zsecurity_')){if(!zsecLib)return{error:'lib/zsecurity.js not present'};
+  try{const auditLog=secAudit(chatId,'zsecurity-audit.jsonl');
+   audit('zsecurity',name,chatId);
+   if(name==='zsecurity_catalog')return{counts:zsecLib.counts(),
+    tools:zsecLib.listTools({q:a.q,category:a.category,risk:a.risk,course:a.course})};
+   if(name==='zsecurity_install_guide')
+    return zsecLib.installGuide(a.tool,{platform:a.platform||'kali',audit:auditLog});
+   if(name==='zsecurity_learning_path')return{path:zsecLib.learningPath()};
+   if(name==='zsecurity_plan')return await zsecLib.planTool(a.tool,{
+    target:a.target,engagement:storedEngagement(),dryRun:a.dryRun!==false,
+    approve:async()=>a.approved===true,audit:auditLog,
+    localPath:a.localPath?chatPathArg(chatId,a.localPath):chatNs(chatId).workspace,
+    iface:a.iface,ownNetworkAttested:a.ownNetworkAttested===true});
+  }catch(e){return{error:String(e.message||e),code:e.code||null};}}
  if(name.startsWith('browser_fleet_')){if(!fleetLib)return{error:'lib/browser-fleet.js not present'};
   try{return await fleetLib.dispatchFleetTool(getFleet(),name,a,{chatId});}
   catch(e){return{error:String(e.message||e),code:e.code||null};}}
@@ -1577,7 +1793,9 @@ function v51Status(){return{
  fleet:!!fleetLib,media:!!mediaLib,terminal:!!termLib,voiceCall:!!voiceCallLib,
  voiceLocal:!!voiceLocalLib,security:!!secLib,film:!!filmLib,reader:!!readerLib,videoFeatures:!!videoFeatLib,
  terminalPty:termMgr?termMgr.ptyAvailable():(termLib?undefined:null),
- routing:routingMode(),tools51:V51_TOOLS.size,toolsRegistry:!!toolsRegLib,mascot:!!mascotLib,godEye:!!godEyeLib};}
+ routing:routingMode(),tools51:V51_TOOLS.size,toolsRegistry:!!toolsRegLib,mascot:!!mascotLib,godEye:!!godEyeLib,
+ storage:!!storageLib,securitySubagents:!!secSubLib,speed:!!speedLib,
+ zsecurity:!!zsecLib,mascotAdvanced:!!mascotAdvLib};}
 async function runToolV5(name,a={},ctx={}){const chatId=ctx.chatId||'default';
  const v51=await runToolV51(name,a,ctx);if(v51!==null)return v51;
  if(BROWSER_TOOLS.includes(name)){if(!browserLib)return{error:'lib/browser.js not present'};
@@ -1720,22 +1938,47 @@ async function searchV5(q,chatId){if(process.env.TAVILY_API_KEY){try{
  const d=await browserSearch(q,chatId);return{engine:'DuckDuckGo',...d};}
 
 /* ===== http ===== */
-const INDEX=(()=>{let h=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
- if(mascotLib&&mascotLib.CLIENT_SNIPPET)h=h.replace('</body>',mascotLib.CLIENT_SNIPPET+'</body>');
- return h;})();
+/* v5.4 UI: shell in public/index.html + public/css/app.css + public/js/*.js
+   (own mascot in public/js/mascot.js; legacy mascot snippets no longer injected). */
+const INDEX=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
+const STATIC_MIME={'.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8',
+ '.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp',
+ '.ico':'image/x-icon','.json':'application/json','.woff2':'font/woff2'};
+function serveStatic(res,pathname){ // /css/* and /js/* from public/, traversal-guarded
+  const rel=decodeURIComponent(pathname).replace(/^\/+/, '');
+  const base=path.join(__dirname,'public');
+  const f=path.resolve(base,rel);
+  if(!f.startsWith(base+path.sep))return send(res,403,{error:'forbidden'});
+  const mime=STATIC_MIME[path.extname(f).toLowerCase()];
+  if(!mime)return send(res,404,{error:'not found'});
+  try{const st=fs.statSync(f);if(!st.isFile())return send(res,404,{error:'not found'});
+   return send(res,200,fs.readFileSync(f),mime,
+    {'Cache-Control':'public, max-age=3600'});}
+  catch{return send(res,404,{error:'not found'});}}
 const MANIFEST=JSON.stringify({name:'W Agent by Muhammed Wali',short_name:'W Agent',
   start_url:'/',display:'standalone',background_color:'#070812',theme_color:'#0b0e1e',
   icons:[{src:'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2222%22 fill=%22%230b0e1e%22/><text x=%2250%22 y=%2268%22 font-size=%2260%22 text-anchor=%22middle%22 fill=%22%2300e5ff%22 font-family=%22sans-serif%22 font-weight=%22bold%22>W</text></svg>',sizes:'any',type:'image/svg+xml'}]});
 const SW=`self.addEventListener('fetch',e=>{if(e.request.method==='GET'&&new URL(e.request.url).pathname==='/')
  e.respondWith(fetch(e.request).catch(()=>caches.match('/')));});
-self.addEventListener('install',e=>e.waitUntil(caches.open('w-agent').then(c=>c.add('/'))));`;
+self.addEventListener('install',e=>e.waitUntil(caches.open('w-agent-v5.4').then(c=>c.add('/'))));`;
 function send(res,code,body,type='application/json',extra={}){
   res.writeHead(code,{'Content-Type':type,'X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY',
    'Referrer-Policy':'no-referrer','Cache-Control':'no-store',
-   'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:",...extra});
+   'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:",...extra});
   res.end(typeof body==='string'||Buffer.isBuffer(body)?body:JSON.stringify(body));}
 function session(req){const m=/(?:^|;\s*)wagent=([^;]+)/.exec(req.headers.cookie||'');
-  const s=m&&verify(decodeURIComponent(m[1]));return s&&s.role==='owner'?s:null;}
+  const s=m&&verify(decodeURIComponent(m[1]));
+  return s&&['owner','user','guest'].includes(s.role)?s:null;}
+const ownerExists=()=>!!PASSWORD||!!state.ownerAuth||
+  Object.values(state.users||{}).some(u=>u.role==='owner');
+const GUEST_DAILY_CAP=()=>{const n=Number(process.env.GUEST_DAILY_CAP);
+  return Number.isFinite(n)?n:20;};
+const guestDayCount=new Map(); // ip+date -> messages today (in-memory)
+function guestAllowed(ip){const cap=GUEST_DAILY_CAP();if(cap<=0)return{ok:false,cap,used:0};
+  const key=ip+'|'+new Date().toISOString().slice(0,10);
+  const used=guestDayCount.get(key)||0;
+  if(used>=cap)return{ok:false,cap,used};
+  guestDayCount.set(key,used+1);return{ok:true,cap,used:used+1};}
 function readBody(req,limit=8e6){return new Promise((resolve,reject)=>{let d='';
   req.on('data',c=>{d+=c;if(d.length>limit)req.destroy();});
   req.on('end',()=>{try{resolve(d?JSON.parse(d):{});}catch{resolve({});}});req.on('error',reject);});}
@@ -1756,11 +1999,18 @@ const server=http.createServer(async(req,res)=>{
       browser:{chromium:!!chromePath(),lib:!!browserLib},features:FEATURE_CHECKLIST.length,
       tools:TOOLS.length,v51:v51Status(),routing:routingMode(),realtime:rt?rt.stats():null,memoryMB:Math.round(process.memoryUsage().rss/1048576)});
     if(url.pathname==='/'&&req.method==='GET')return send(res,200,INDEX,'text/html; charset=utf-8');
+    if(req.method==='GET'&&(url.pathname.startsWith('/css/')||url.pathname.startsWith('/js/')))
+      return serveStatic(res,url.pathname);
     if(url.pathname==='/realtime-client.js')return send(res,200,rtSnippet,'text/javascript');
     if(url.pathname==='/terminal-client.js')return send(res,200,termLib?termLib.CLIENT_SNIPPET:'/* terminal lib missing */','text/javascript');
     if(url.pathname==='/voice-call-client.js')return send(res,200,voiceCallLib?voiceCallLib.CLIENT_SNIPPET:'/* voice-call lib missing */','text/javascript');
     if(url.pathname==='/god-eye-client.js')return send(res,200,godEyeLib?godEyeLib.CLIENT_SNIPPET:'/* god-eye lib missing */','text/javascript');
     if(url.pathname==='/tools-client.js')return send(res,200,toolsRegLib?toolsRegLib.CLIENT_SNIPPET:'/* tools-registry lib missing */','text/javascript');
+    if(url.pathname==='/storage-client.js')return send(res,200,storageLib?storageLib.CLIENT_SNIPPET:'/* storage lib missing */','text/javascript');
+    if(url.pathname.startsWith('/storage/')){
+      if(!storageLib)return send(res,503,{error:'lib/storage-federation.js not present'});
+      // Behind owner auth: dashboard/backends/stream (Range) all require login.
+      return getStorage().httpHandler({authorize:r=>{const x=session(r);return!!x&&x.role==='owner';}})(req,res);}
     if(url.pathname.startsWith('/vendor/')){const vend={'/vendor/xterm.js':['@xterm/xterm/lib/xterm.js','text/javascript'],
       '/vendor/xterm.css':['@xterm/xterm/css/xterm.css','text/css'],
       '/vendor/addon-fit.js':['@xterm/addon-fit/lib/addon-fit.js','text/javascript']}[url.pathname];
@@ -1769,14 +2019,63 @@ const server=http.createServer(async(req,res)=>{
      catch{return send(res,404,'/* vendor file not installed (npm ci) */',vend[1]);}}
     if(url.pathname==='/manifest.webmanifest')return send(res,200,MANIFEST,'application/manifest+json');
     if(url.pathname==='/sw.js')return send(res,200,SW,'text/javascript');
+    const setSession=(res,role,username,expMs)=>{const tok=sign({role,username:username||null,
+        sid:crypto.randomBytes(8).toString('hex'),exp:Date.now()+(expMs||7*24*3600*1000)});
+      return send(res,200,{ok:true,role,username:username||null},'application/json',{'Set-Cookie':
+        `wagent=${encodeURIComponent(tok)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${Math.floor((expMs||604800000)/1000)}${process.env.NODE_ENV==='production'?'; Secure':''}`});};
+    if(url.pathname==='/api/auth/status'&&req.method==='GET'){const x=session(req);
+      return send(res,200,{needsSetup:!ownerExists(),envPassword:!!PASSWORD,
+        guestEnabled:GUEST_DAILY_CAP()>0,guestDailyCap:GUEST_DAILY_CAP(),
+        loggedIn:!!x,role:x?x.role:null,username:x?x.username:null,version:VERSION,
+        providers:allConfigured().map(p=>p.id)});}
+    if(url.pathname==='/api/signup'&&req.method==='POST'){
+      if(!rateOk(ip,'signup',5,15*60*1000))return send(res,429,{error:'too many sign-up attempts — wait and retry'});
+      const{username,password}=await readBody(req);
+      const un=String(username||'').trim().toLowerCase();
+      if(!/^[a-z0-9_.-]{3,24}$/.test(un))
+        return send(res,400,{error:'username must be 3-24 chars: letters, numbers, _ . -'});
+      if(!password||String(password).length<8)
+        return send(res,400,{error:'password must be at least 8 characters'});
+      if(state.users[un])return send(res,409,{error:'username already taken — log in instead'});
+      const role=ownerExists()?'user':'owner';
+      state.users[un]={...hashPassword(password),role,at:Date.now()};
+      if(role==='owner'){state.ownerAuth=state.users[un];
+        deriveSecretFromHash(state.users[un].hash);}
+      saveState();audit('signup',un+' ('+role+')','default');
+      return setSession(res,role,un);}
+    if(url.pathname==='/api/setup'&&req.method==='POST'){
+      // First-run owner creation (alias of sign-up when no owner exists yet).
+      if(!rateOk(ip,'setup',5,15*60*1000))return send(res,429,{error:'too many attempts — wait and retry'});
+      if(ownerExists())return send(res,409,{error:'owner already set up — log in instead'});
+      const{username,password}=await readBody(req);
+      const un=(String(username||'wali').trim().toLowerCase()||'wali');
+      if(!/^[a-z0-9_.-]{3,24}$/.test(un))return send(res,400,{error:'invalid username'});
+      if(!password||String(password).length<8)
+        return send(res,400,{error:'password must be at least 8 characters'});
+      state.users[un]={...hashPassword(password),role:'owner',at:Date.now()};
+      state.ownerAuth=state.users[un];saveState();
+      deriveSecretFromHash(state.ownerAuth.hash);
+      audit('owner_setup','first-run owner created: '+un,'default');
+      return setSession(res,'owner',un);}
     if(url.pathname==='/api/login'&&req.method==='POST'){
-      if(!rateOk(ip,'login',10,15*60*1000))return send(res,429,{error:'too many attempts'});
-      const{password}=await readBody(req);
-      if(!PASSWORD)return send(res,503,{error:'AGENT_PASSWORD not set on server'});
-      if(!crypto.timingSafeEqual(sha(password||''),sha(PASSWORD)))return send(res,401,{error:'wrong password'});
-      const tok=sign({role:'owner',sid:crypto.randomBytes(8).toString('hex'),exp:Date.now()+7*24*3600*1000});
-      return send(res,200,{ok:true},'application/json',{'Set-Cookie':
-        `wagent=${encodeURIComponent(tok)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800${process.env.NODE_ENV==='production'?'; Secure':''}`});}
+      if(!rateOk(ip,'login',10,15*60*1000))return send(res,429,{error:'too many attempts — wait 15 minutes and retry'});
+      const{username,password}=await readBody(req);
+      const un=String(username||'').trim().toLowerCase();
+      if(PASSWORD&&(!un||un==='owner'||un==='wali')){
+        if(!crypto.timingSafeEqual(sha(password||''),sha(PASSWORD)))
+          return send(res,401,{error:'wrong password'});
+        return setSession(res,'owner',un||'wali');}
+      const rec=un?state.users[un]:null;
+      if(rec&&verifyPassword(password,rec))return setSession(res,rec.role,un);
+      if(!un&&state.ownerAuth&&verifyPassword(password,state.ownerAuth))
+        return setSession(res,'owner','wali');
+      if(!ownerExists())
+        return send(res,503,{error:'No account yet — sign up first (first account becomes owner)',needsSetup:true});
+      return send(res,401,{error:'wrong username or password'});}
+    if(url.pathname==='/api/guest'&&req.method==='POST'){
+      if(GUEST_DAILY_CAP()<=0)return send(res,403,{error:'guest mode is disabled on this server'});
+      if(!rateOk(ip,'guest',10,60*60*1000))return send(res,429,{error:'too many guest sessions — sign up or wait'});
+      return setSession(res,'guest',null,2*3600*1000);}
     if(url.pathname==='/api/logout'&&req.method==='POST')
       return send(res,200,{ok:true},'application/json',{'Set-Cookie':'wagent=; HttpOnly; Path=/; Max-Age=0'});
     if(url.pathname.startsWith('/hooks/')&&req.method==='POST'){
@@ -1788,7 +2087,15 @@ const server=http.createServer(async(req,res)=>{
       state.feed.unshift({id:uid(),title:'Webhook event',body:esc(JSON.stringify(b),1000),at:Date.now()});
       saveState();return send(res,200,{ok:true});}
     if(url.pathname.startsWith('/api/')){
-      const sess=session(req);if(!sess)return send(res,401,{error:'login required'});
+      const sess=session(req);if(!sess)return send(res,401,{error:'login required — sign up, log in, or continue as guest'});
+      if(sess.role!=='owner'){
+        const guestOk=(url.pathname==='/api/chat'||url.pathname==='/api/chat/stream')&&req.method==='POST'
+          ||url.pathname==='/api/providers'&&req.method==='GET';
+        const userOk=guestOk||url.pathname.startsWith('/api/chats');
+        if(sess.role==='guest'&&!guestOk)
+          return send(res,403,{error:'Guest temporary chat only — sign up to save chats and unlock tools/computer',guest:true});
+        if(sess.role==='user'&&!userOk)
+          return send(res,403,{error:'Owner-only area — your account has saved chats; agent tools/computer belong to the owner',user:true});}
       if(url.pathname==='/api/connectors'&&req.method==='GET')
         return send(res,200,{connectors:connectorStatus()});
       if(url.pathname.startsWith('/api/connect/')&&req.method==='POST'){
@@ -1840,13 +2147,14 @@ const server=http.createServer(async(req,res)=>{
       if(url.pathname==='/api/state'&&req.method==='GET')
         return send(res,200,{goals:state.goals,tracking:state.tracking,
           feed:state.feed.slice(0,30),ideas:state.ideas.slice(0,30),schedules:state.schedules});
-      if(url.pathname==='/api/export'&&req.method==='GET')
-        return send(res,200,{state,memory:fs.existsSync(path.join(WS,'memory.md'))?
+      if(url.pathname==='/api/export'&&req.method==='GET'){
+        const{ownerAuth:_oa,users:_us,...exportState}=state;
+        return send(res,200,{state:exportState,memory:fs.existsSync(path.join(WS,'memory.md'))?
           fs.readFileSync(path.join(WS,'memory.md'),'utf8'):'',exportedAt:new Date().toISOString(),
           note:'secrets/vault NOT exported'},
-          'application/json',{'Content-Disposition':'attachment; filename="w-agent-export.json"'});
+          'application/json',{'Content-Disposition':'attachment; filename="w-agent-export.json"'});}
       if(url.pathname==='/api/import'&&req.method==='POST'){const b=await readBody(req);
-        if(b.state){state={...state,...b.state};saveState();}
+        if(b.state){const{ownerAuth:_oa2,users:_us2,...imp}=b.state;state={...state,...imp};saveState();}
         if(b.memory)fs.writeFileSync(path.join(WS,'memory.md'),String(b.memory));
         return send(res,200,{ok:true});}
       if(url.pathname==='/api/plugins'&&req.method==='GET')
@@ -1887,14 +2195,51 @@ const server=http.createServer(async(req,res)=>{
         return send(res,200,{ok:true,catalog:catalogPayload()});}
       if(url.pathname==='/api/dashboard')return send(res,200,dashboardData());
       if(url.pathname==='/api/eval'&&req.method==='POST'){const b=await readBody(req);return send(res,200,await runEvalV5(b));}
+      const chatPrefix=sess.role==='user'?'u_'+chatIdSafe(sess.username)+'_':'';
       if(url.pathname==='/api/chats'&&req.method==='GET')
-        return send(res,200,{chats:Object.entries(state.chatsMeta).map(([id,m])=>({id,...m}))});
+        return send(res,200,{chats:Object.entries(state.chatsMeta)
+          .filter(([id])=>chatPrefix?id.startsWith(chatPrefix):!id.startsWith('u_'))
+          .map(([id,m])=>({id:chatPrefix?id.slice(chatPrefix.length):id,...m,
+            messages:(state.chatMessages[id]||[]).length}))
+          .sort((a,b)=>(b.at||0)-(a.at||0))});
       if(url.pathname==='/api/chats'&&req.method==='POST'){const b=await readBody(req);
-        const id=chatIdSafe(b.id||uid());chatDir(id);
-        state.chatsMeta[id]={title:String(b.title||'Chat '+id).slice(0,80),at:Date.now(),
-          isolation:'container-lite: own workspace/memory/plan/links/sandbox cwd'};
-        saveState();return send(res,200,{ok:true,id,chats:state.chatsMeta});}
-      if(url.pathname==='/api/providers')return send(res,200,providersPayload());
+        const id=chatPrefix+chatIdSafe(b.id||uid());chatDir(id);
+        if(!state.chatsMeta[id])state.chatsMeta[id]={title:String(b.title||'New chat').slice(0,80),
+          at:Date.now(),isolation:'container-lite: own workspace/memory/plan/links/sandbox cwd'};
+        else if(b.title)state.chatsMeta[id].title=String(b.title).slice(0,80);
+        state.chatMessages[id]=state.chatMessages[id]||[];
+        saveState();return send(res,200,{ok:true,id:chatPrefix?id.slice(chatPrefix.length):id,chat:{id:chatPrefix?id.slice(chatPrefix.length):id,...state.chatsMeta[id]}});}
+      if(url.pathname.startsWith('/api/chats/')){
+        const parts=url.pathname.split('/');const id=chatPrefix+chatIdSafe(parts[3]);
+        if(parts[4]==='messages'&&req.method==='GET')
+          return send(res,200,{id,messages:state.chatMessages[id]||[]});
+        if(parts[4]==='messages'&&(req.method==='PUT'||req.method==='POST')){
+          const b=await readBody(req);
+          const msgs=(Array.isArray(b.messages)?b.messages:[]).slice(-200)
+            .filter(m=>m&&['user','assistant'].includes(m.role))
+            .map(m=>({role:m.role,at:Number(m.at)||Date.now(),
+              content:Array.isArray(m.content)
+                ?m.content.slice(0,4).map(c=>c&&c.type==='image_url'
+                  ?{type:'image_url',image_url:{url:String(c.image_url?.url||'').slice(0,400000)}}
+                  :{type:'text',text:esc(c&&c.text,20000)})
+                :esc(m.content,40000)}));
+          state.chatMessages[id]=msgs;
+          if(!state.chatsMeta[id])state.chatsMeta[id]={title:'New chat',at:Date.now()};
+          state.chatsMeta[id].at=Date.now();saveState();
+          return send(res,200,{ok:true,id,count:msgs.length});}
+        if(req.method==='PATCH'){const b=await readBody(req);
+          if(!state.chatsMeta[id])return send(res,404,{error:'chat not found'});
+          if(b.title)state.chatsMeta[id].title=String(b.title).slice(0,80);
+          saveState();return send(res,200,{ok:true,chat:{id,...state.chatsMeta[id]}});}
+        if(req.method==='DELETE'){delete state.chatsMeta[id];delete state.chatMessages[id];
+          saveState();return send(res,200,{ok:true,id});}
+        return send(res,404,{error:'not found'});}
+      if(url.pathname==='/api/providers'){
+        if(sess.role!=='owner')return send(res,200,{role:sess.role,username:sess.username,
+          providers:allProviders().map(p=>({id:p.id,name:p.name,models:p.models,
+            configured:!!p.key,uncensored:p.uncensored})),
+          defaultSystem:'You are W Agent by Muhammed Wali, a helpful AI assistant.'});
+        return send(res,200,providersPayload());}
       if(url.pathname==='/api/files'&&req.method==='GET')
         return send(res,200,await runTool('file_list',{},{chatId:url.searchParams.get('chat')||'default'}));
       if(url.pathname==='/api/files/raw'&&req.method==='GET'){
@@ -1911,26 +2256,43 @@ const server=http.createServer(async(req,res)=>{
           {'Content-Disposition':'attachment; filename="w-agent-workspace.zip"'});
       if(url.pathname==='/api/reminders')return send(res,200,{reminders});
       if((url.pathname==='/api/chat'||url.pathname==='/api/chat/stream')&&req.method==='POST'){
-        if(!rateOk(ip,'chat',60,60*1000))return send(res,429,{error:'rate limited'});
+        const isGuest=sess.role==='guest',isUser=sess.role==='user';
+        if(!rateOk(ip,'chat',isGuest?10:60,60*1000))
+          return send(res,429,{error:isGuest?'Guest rate limit — wait a minute, or sign up for full access':'rate limited'});
+        let guestQuota=null;
+        if(isGuest){guestQuota=guestAllowed(ip);
+          if(!guestQuota.ok)return send(res,429,{error:'Daily guest limit reached ('+guestQuota.cap+
+            ' messages/day). Sign up free to keep chatting and save your chats.',guest:true});}
         const b=await readBody(req);
-        const history=(Array.isArray(b.messages)?b.messages.slice(-40):[])
+        const history=(Array.isArray(b.messages)?b.messages.slice(isGuest?-10:-40):[])
           .filter(m=>['user','assistant'].includes(m.role))
-          .map(m=>({role:m.role,content:Array.isArray(m.content)?m.content:esc(m.content)}));
-        const skillPrompts=state.plugins.filter(x=>x.type==='prompt'&&x.enabled)
-          .map(x=>'[Skill: '+x.name+'] '+x.prompt).join('\n');
-        const msgs=[{role:'system',content:esc((b.system||DEFAULT_SYSTEM)+
-          (skillPrompts?'\n'+skillPrompts:''),6000)},...history];
-        const chatId=chatIdSafe(b.chatId||'default');chatDir(chatId);
-        if(!state.chatsMeta[chatId]){state.chatsMeta[chatId]={title:'Chat '+chatId,at:Date.now()};saveState();}
-        const opts={sid:sess.sid,chatId,reflect:!!b.reflect,planner:!!b.planner,maxSteps:b.maxSteps,temperature:b.temperature,routingMode:b.routingMode,stream:url.pathname.endsWith('/stream')};
+          .map(m=>({role:m.role,content:Array.isArray(m.content)&&!isGuest?m.content
+            :esc(Array.isArray(m.content)?(m.content.find(c=>c.type==='text')?.text||''):m.content,isGuest?4000:12000)}));
+        if(!history.length||history[history.length-1].role!=='user')
+          return send(res,400,{error:'send a user message'});
+        const skillPrompts=sess.role==='owner'?state.plugins.filter(x=>x.type==='prompt'&&x.enabled)
+          .map(x=>'[Skill: '+x.name+'] '+x.prompt).join('\n'):'';
+        const system=isGuest?'You are W Agent by Muhammed Wali, a helpful AI assistant in temporary guest chat. Answer directly and concisely. You have no tools, files or memory in guest mode; if asked to do agent tasks, explain signing up unlocks the full agent.'
+          :isUser?'You are W Agent by Muhammed Wali, a helpful AI assistant. Answer directly. Agent tools/computer are owner-only; saved chats are available.'
+          :esc((b.system||DEFAULT_SYSTEM)+(skillPrompts?'\n'+skillPrompts:''),6000);
+        const msgs=[{role:'system',content:system},...history];
+        const chatId=isGuest?'guest-'+chatIdSafe(sess.sid)
+          :(isUser?'u_'+chatIdSafe(sess.username)+'_':'')+chatIdSafe(b.chatId||'default');
+        if(!isGuest){chatDir(chatId);
+          if(!state.chatsMeta[chatId]){state.chatsMeta[chatId]={title:'New chat',at:Date.now()};saveState();}}
+        const opts={sid:sess.sid,chatId,noTools:isGuest||isUser,ephemeral:isGuest,
+          reflect:sess.role==='owner'&&!!b.reflect,planner:sess.role==='owner'&&!!b.planner,
+          maxSteps:isGuest||isUser?1:b.maxSteps,temperature:b.temperature,
+          routingMode:b.routingMode,stream:url.pathname.endsWith('/stream'),
+          hedge:sess.role==='owner'&&b.hedge===true,cache:b.cache};
         if(!opts.stream){const events=[];
           const out=await agentLoop(msgs,b.provider,b.model,e=>{events.push(e);rtChat(chatId,e.type,e);},opts);
           return send(res,200,{...out,events});}
         res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-store',
           'X-Accel-Buffering':'no'});
-        const emit=e=>{res.write('data: '+JSON.stringify(e)+'\n\n');rtChat(chatId,e.type,e);};
+        const emit=e=>{res.write('data: '+JSON.stringify(e)+'\n\n');if(sess.role==='owner')rtChat(chatId,e.type,e);};
         try{const out=await agentLoop(msgs,b.provider,b.model,emit,opts);
-          emit({type:'done',...out});}
+          emit({type:'done',...out,...(guestQuota?{guest:{used:guestQuota.used,cap:guestQuota.cap}}:{})});}
         catch(e){emit({type:'error',error:String(e.message).slice(0,500)});}
         return res.end();}
       if(url.pathname==='/api/approve'&&req.method==='POST'){
@@ -2032,8 +2394,20 @@ const server=http.createServer(async(req,res)=>{
         return send(res,200,voiceCallLib?{calls:getCalls().list(),wsPath:'/api/voice/call'}
          :{error:'lib/voice-call.js not present'});
       if(url.pathname==='/api/security/status'&&req.method==='GET')
-        return send(res,200,secLib?{scanners:secLib.scannerStatus(),checklist:secLib.reconChecklist()}
+        return send(res,200,secLib?{scanners:secLib.scannerStatus(),checklist:secLib.reconChecklist(),
+         subagents:secSubLib?{roles:Object.values(secSubLib.ROLES),
+          externalAgents:secSubLib.EXTERNAL_AGENTS.map(x=>({id:x.id,name:x.name,verdict:x.verdict}))}:null,
+         zsecurity:zsecLib?zsecLib.counts():null,
+         engagementConfigured:!!(storedEngagement().targets||[]).length}
          :{error:'lib/security-agent.js not present'});
+      if(url.pathname==='/api/speed/status'&&req.method==='GET')
+        return send(res,200,speedStatus());
+      if(url.pathname==='/api/speed/cache/clear'&&req.method==='POST'){
+        if(speed)speed.cache.clear();audit('speed_cache_clear','', 'default');
+        return send(res,200,speedStatus());}
+      if(url.pathname==='/api/storage/status'&&req.method==='GET')
+        return send(res,200,storageLib?getStorage().dashboardData()
+         :{error:'lib/storage-federation.js not present'});
       if(url.pathname==='/api/tool'&&req.method==='POST'){const b=await readBody(req);
         // Owner-session UI route for v5.1 tool families only; agent-loop
         // approval gates still apply to agent-initiated calls.
@@ -2050,8 +2424,19 @@ const server=http.createServer(async(req,res)=>{
   }catch(e){return send(res,500,{error:String(e.message||e).slice(0,500)});}});
 if(rt)try{rt.attach(server);}catch{}
 try{const calls=getCalls();if(calls)calls.attach(server);}catch{}
-if(require.main===module)dbLoad().finally(()=>server.listen(PORT,()=>console.log('W Agent v5.2 on '+PORT+
-  ' mode:'+MODE+' providers:'+(allConfigured().map(p=>p.id).join(',')||'none')+' catalog:'+CATALOG.length+' db:'+DB.kind+' chromium:'+!!chromePath())));
+if(require.main===module)dbLoad().finally(()=>server.listen(PORT,()=>{console.log('W Agent v5.4 on '+PORT+
+  ' mode:'+MODE+' providers:'+(allConfigured().map(p=>p.id).join(',')||'none')+' catalog:'+CATALOG.length+' db:'+DB.kind+' chromium:'+!!chromePath());
+ /* v5.3 speed boot: keep-warm + provider TLS warm are VPS-only (Render free
+    hours are shared with SKY MD; lib also hard-refuses *.onrender.com). */
+ if(speed&&MODE==='vps'){try{const kw=speed.keepWarm.start();
+   if(kw.started)console.log('speed keep-warm:',kw.url);}catch{}
+  if(process.env.SPEED_WARM_PROVIDERS!=='0')
+   speed.warmProviders(allConfigured()).catch(()=>{});
+  if(process.env.SPEED_PREFETCH==='1')
+   speed.prefetchCatalogHealth(allConfigured()).catch(()=>{});}
+ if(speedLib&&process.env.SPEED_POOL==='1')
+  try{console.log('speed pooled dispatcher:',speedLib.installGlobalDispatcher());}catch{}
+}));
 /* ===== v3 scheduler tick (cron-like; only while awake) ===== */
 async function schedulerTick(now=Date.now()){const fired=[];
   for(const j of state.schedules){if(j.next<=now){j.runs=(j.runs||0)+1;
@@ -2075,4 +2460,5 @@ module.exports={server,runTool,browserOpen,browserSearch,PROVIDERS,CATALOG,catal
   isolationTest,createPlan,readPlan,spawnSubagents,runEvalV5,browserOpenV5,agentLoop,
   unifiedDiff,mediaRoutes,nextCron,getBrowserMgr,realtime:()=>rt,
   routedProviders,routingPayload,topApisPayload,v51Status,V51_TOOLS,
-  getFleet,getTerm,getCalls,getVoiceLocal,runToolV51,getToolsRegistry,getGodEye};
+  getFleet,getTerm,getCalls,getVoiceLocal,runToolV51,getToolsRegistry,getGodEye,
+  getStorage,storedEngagement,speed:()=>speed,speedStatus};

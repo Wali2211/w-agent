@@ -1,12 +1,12 @@
 {
- "version": "4.3.3",
+ "version": "4.4.0",
  "verified": "2026-12-29",
  "verified_date": "2026-12-29",
- "note": "Legitimate providers only. No mass accounts, key farming, duplicate accounts, leaked/shared keys. Schema backward-compatible with v4 server.js: id/name/base/models/free/signup/env/risk/gpu/category/uncensored/verified retained; provider/type/base_url/free_allowance/signup_route/env_var/card_required/verified_date added as aliases. NON-LLM entries have models=[] (names in model_examples) so v4 catalogProviders() never routes image/video/voice/search/browser/DB/domain/hosting into the LLM chat fallback. Core-12 LLM entries duplicate server.js PROVIDERS bases, so allProviders() de-dupes them. uncensored=true only where provider/model is abliterated/permissive; neutral infra (voice/search/browser/embeddings/DB) is uncensored=false honestly. HUNT2 2026-12-29: +51 entries (166 total). Filtered/general LLM additions have models=[] (examples in model_examples) because v4 catalogProviders() forces uncensored:true on any models[] entry - core must honour uncensored:false/quarantine + keyless list before routing them. Pollinations audio/embeddings are NOT keyless (Bearer+Pollen, 402 exhausted). Rejected as no-free/dead: Mistral API free (conflicting, latest: no free API use), PlayHT/PlayAI (shut 2025-12-31), Hume Octave (sunset Nov 2026), Soniox free credits (ended Oct 2025), GitHub Models (retired 2026-07-30), Google Custom Search JSON (closed to new, ends 2027-01-01), Cerebras no-card (card now), fal/Replicate/Segmind renewable free (none). RANKING v4.3.0 (2026-12-29, docs/TOP_APIS.md): additive fields tier/power_rank/tier_reason/signup_priority on every entry; power_rank is within type (1=best) by model power, then allowance, then reliability; providers array order unchanged. S=frontier abliterated LLM only (Kimi K3.1 Pro/DeepSeek V4.1/GLM-5.3 uncensored); A=strong uncensored 27-35B LLM + top voice/image/video/search/browser/embeddings/infra; B=basic fallback demoted (incl. filtered/quarantined LLM regardless of size, playground-only, paid-unknown, unverified claims). signup_priority: now/verify-first/claim-when-ready are the only S/A signup queue; paid-only/playground-only/selfhost/blocked/fallback are not signup-now. Old priority field retained for backward compatibility; core should sort by tier then power_rank (see TOP_APIS.md routing). v4.3.1 (v5.1 integration): +6 VIDEO_RESEARCH entries (bloodshot/opencode/google-antigravity/pentestagent/decepticon/cai-aliasrobotics); type:\"tool\" entries are catalogued reference/selfhost tools only — server routes type llm only and models=[] so they can never enter LLM fallback; antigravity playground quarantined. v4.3.2: +4 VIDEO_RESEARCH_2 tool entries (youtube-oembed/youtube-channel-rss/yt-dlp/youtube-data-api), type tool reference only, never LLM-routed. Assigned videos 2 unidentified (YouTube 429, no retry). v4.3.3 (v5.2, docs/VIDEO_RESEARCH_3.md): +3 tool entries (blood-browser pre-alpha/unaudited-TLS public-pages-only, gods-eye-view MIT public-feeds OSINT, teledisco BACKUP-ONLY beta/ToS-risk), all tier B reference/selfhost, models=[] never LLM-routed. AI hacking agents (ARTEX/Strix/PentAGI/Decepticon) reference-only, not integrated; Cyber Girl 11-tool list not obtained (no transcript).",
+ "note": "Legitimate providers only. No mass accounts, key farming, duplicate accounts, leaked/shared keys. Schema backward-compatible with v4 server.js: id/name/base/models/free/signup/env/risk/gpu/category/uncensored/verified retained; provider/type/base_url/free_allowance/signup_route/env_var/card_required/verified_date added as aliases. NON-LLM entries have models=[] (names in model_examples) so v4 catalogProviders() never routes image/video/voice/search/browser/DB/domain/hosting into the LLM chat fallback. Core-12 LLM entries duplicate server.js PROVIDERS bases, so allProviders() de-dupes them. uncensored=true only where provider/model is abliterated/permissive; neutral infra (voice/search/browser/embeddings/DB) is uncensored=false honestly. HUNT2 2026-12-29: +51 entries (166 total). Filtered/general LLM additions have models=[] (examples in model_examples) because v4 catalogProviders() forces uncensored:true on any models[] entry - core must honour uncensored:false/quarantine + keyless list before routing them. Pollinations audio/embeddings are NOT keyless (Bearer+Pollen, 402 exhausted). Rejected as no-free/dead: Mistral API free (conflicting, latest: no free API use), PlayHT/PlayAI (shut 2025-12-31), Hume Octave (sunset Nov 2026), Soniox free credits (ended Oct 2025), GitHub Models (retired 2026-07-30), Google Custom Search JSON (closed to new, ends 2027-01-01), Cerebras no-card (card now), fal/Replicate/Segmind renewable free (none). RANKING v4.3.0 (2026-12-29, docs/TOP_APIS.md): additive fields tier/power_rank/tier_reason/signup_priority on every entry; power_rank is within type (1=best) by model power, then allowance, then reliability; providers array order unchanged. S=frontier abliterated LLM only (Kimi K3.1 Pro/DeepSeek V4.1/GLM-5.3 uncensored); A=strong uncensored 27-35B LLM + top voice/image/video/search/browser/embeddings/infra; B=basic fallback demoted (incl. filtered/quarantined LLM regardless of size, playground-only, paid-unknown, unverified claims). signup_priority: now/verify-first/claim-when-ready are the only S/A signup queue; paid-only/playground-only/selfhost/blocked/fallback are not signup-now. Old priority field retained for backward compatibility; core should sort by tier then power_rank (see TOP_APIS.md routing). v4.3.1 (v5.1 integration): +6 VIDEO_RESEARCH entries (bloodshot/opencode/google-antigravity/pentestagent/decepticon/cai-aliasrobotics); type:\"tool\" entries are catalogued reference/selfhost tools only \u2014 server routes type llm only and models=[] so they can never enter LLM fallback; antigravity playground quarantined. v4.3.2: +4 VIDEO_RESEARCH_2 tool entries (youtube-oembed/youtube-channel-rss/yt-dlp/youtube-data-api), type tool reference only, never LLM-routed. Assigned videos 2 unidentified (YouTube 429, no retry). v4.3.3 (v5.2, docs/VIDEO_RESEARCH_3.md): +3 tool entries (blood-browser pre-alpha/unaudited-TLS public-pages-only, gods-eye-view MIT public-feeds OSINT, teledisco BACKUP-ONLY beta/ToS-risk), all tier B reference/selfhost, models=[] never LLM-routed. AI hacking agents (ARTEX/Strix/PentAGI/Decepticon) reference-only, not integrated; Cyber Girl 11-tool list not obtained (no transcript). v4.4.0 (v5.3, docs/SPEED.md): +3 speed routes (computecheap S paid, xfield S paid, trustedrouter A trial \u2014 pin uncensored model ids only, never auto/cheap/fast aliases); openuncensored corrected base api.openuncensored.com + model deepseek-v4.1-flash-1214-uncensored, B->A paid-only. Speed/price claims vendor-reported 2026-12-29, verify live with latency tracker.",
  "honest_counts": {
-  "total": 179,
+  "total": 182,
   "by_type": {
-   "llm": 63,
+   "llm": 66,
    "image": 13,
    "video": 15,
    "voice_tts": 13,
@@ -21,27 +21,56 @@
   },
   "by_category": {
    "free": 77,
-   "trial": 48,
-   "paid": 28,
+   "trial": 49,
+   "paid": 30,
    "selfhost": 13,
    "playground": 13
   },
   "by_tier": {
-   "A": 57,
-   "S": 12,
-   "B": 110
+   "A": 59,
+   "S": 14,
+   "B": 109
   },
   "by_signup_priority": {
    "now": 39,
-   "verify-first": 11,
+   "verify-first": 12,
    "claim-when-ready": 8,
-   "fallback": 100,
-   "paid-only": 8,
+   "fallback": 99,
+   "paid-only": 11,
    "blocked": 6,
    "playground-only": 4,
    "selfhost": 3
   },
   "by_tier_type": {
+   "llm": {
+    "A": 10,
+    "S": 14,
+    "B": 42
+   },
+   "image": {
+    "A": 5,
+    "B": 8
+   },
+   "video": {
+    "B": 9,
+    "A": 6
+   },
+   "voice_tts": {
+    "A": 6,
+    "B": 7
+   },
+   "voice_stt": {
+    "A": 6,
+    "B": 4
+   },
+   "embeddings": {
+    "A": 4,
+    "B": 4
+   },
+   "search": {
+    "A": 6,
+    "B": 9
+   },
    "browser": {
     "A": 6,
     "B": 7
@@ -54,48 +83,19 @@
     "B": 3,
     "A": 2
    },
-   "embeddings": {
-    "A": 4,
-    "B": 4
-   },
    "hosting": {
     "A": 2,
     "B": 6
    },
-   "image": {
-    "A": 5,
-    "B": 8
-   },
-   "llm": {
-    "A": 8,
-    "S": 12,
-    "B": 43
-   },
-   "search": {
-    "A": 6,
-    "B": 9
-   },
    "tool": {
     "A": 3,
     "B": 8
-   },
-   "video": {
-    "B": 9,
-    "A": 6
-   },
-   "voice_stt": {
-    "A": 6,
-    "B": 4
-   },
-   "voice_tts": {
-    "A": 6,
-    "B": 7
    }
   },
-  "llm_free_or_trial": 39,
-  "llm_paid_or_selfhost_or_playground": 24,
-  "llm_uncensored_true": 48,
-  "llm_filtered_quarantined_models_empty": 14
+  "llm_free_or_trial": 40,
+  "llm_paid_or_selfhost_or_playground": 26,
+  "llm_uncensored_true": 51,
+  "llm_filtered_quarantined_models_empty": 15
  },
  "providers": [
   {
@@ -129,7 +129,7 @@
    "priority": 1,
    "tier": "A",
    "power_rank": 13,
-   "tier_reason": "A workhorse: Qwen4 35B + Qwen3.8 27B uncensored, 1.5M tok/day free renewing — best allowance x reliability in catalog.",
+   "tier_reason": "A workhorse: Qwen4 35B + Qwen3.8 27B uncensored, 1.5M tok/day free renewing \u2014 best allowance x reliability in catalog.",
    "signup_priority": "now"
   },
   {
@@ -265,7 +265,7 @@
    "priority": 5,
    "tier": "S",
    "power_rank": 9,
-   "tier_reason": "S frontier abliterated: DeepSeek V4.1 Flash free, but 15 req/day, 16K ctx/1K out — trickle reserve only.",
+   "tier_reason": "S frontier abliterated: DeepSeek V4.1 Flash free, but 15 req/day, 16K ctx/1K out \u2014 trickle reserve only.",
    "signup_priority": "now"
   },
   {
@@ -299,7 +299,7 @@
    "priority": 6,
    "tier": "S",
    "power_rank": 4,
-   "tier_reason": "S frontier abliterated: Kimi K3.1 Pro + DeepSeek V4.1; $2 credit expires in 24h — claim only when ready to burn it.",
+   "tier_reason": "S frontier abliterated: Kimi K3.1 Pro + DeepSeek V4.1; $2 credit expires in 24h \u2014 claim only when ready to burn it.",
    "signup_priority": "claim-when-ready"
   },
   {
@@ -335,7 +335,7 @@
    "priority": 7,
    "tier": "B",
    "power_rank": 21,
-   "tier_reason": "B demoted despite 35B/27B models: free prompts screened by OpenAI policy check — not truly uncensored, privacy disqualifier.",
+   "tier_reason": "B demoted despite 35B/27B models: free prompts screened by OpenAI policy check \u2014 not truly uncensored, privacy disqualifier.",
    "signup_priority": "fallback"
   },
   {
@@ -831,7 +831,7 @@
    "verified_date": "2026-12-28",
    "tier": "S",
    "power_rank": 11,
-   "tier_reason": "S frontier abliterated (paid): GLM-5.3 Flash uncensored, crypto from $0.10 — cheapest paid S surface if Wali pays.",
+   "tier_reason": "S frontier abliterated (paid): GLM-5.3 Flash uncensored, crypto from $0.10 \u2014 cheapest paid S surface if Wali pays.",
    "signup_priority": "paid-only"
   },
   {
@@ -924,27 +924,31 @@
    "provider": "OpenUncensored",
    "name": "OpenUncensored",
    "type": "llm",
-   "base": "https://api.openuncensored.ai/v1",
-   "base_url": "https://api.openuncensored.ai/v1",
-   "models": [],
-   "model_examples": [],
-   "free": "No signup credit; $5 top-up",
-   "free_allowance": "No signup credit; $5 top-up",
-   "signup": "https://openuncensored.ai",
-   "signup_route": "https://openuncensored.ai",
+   "base": "https://api.openuncensored.com/v1",
+   "base_url": "https://api.openuncensored.com/v1",
+   "models": [
+    "deepseek-v4.1-flash-1214-uncensored"
+   ],
+   "model_examples": [
+    "deepseek-v4.1-flash-1214-uncensored"
+   ],
+   "free": "prepaid key; $0.33/$0.015-cached/$1.32 per 1M claimed, 270+ tok/s claimed",
+   "free_allowance": "prepaid; verify live",
+   "signup": "https://openuncensored.com/docs",
+   "signup_route": "https://openuncensored.com/docs",
    "env": "OPENUNCENSORED_API_KEY",
    "env_var": "OPENUNCENSORED_API_KEY",
    "card_required": true,
-   "risk": "med",
+   "risk": "med: speed/price vendor-claimed; verify live",
    "gpu": true,
    "category": "paid",
    "uncensored": true,
-   "verified": "2026-12-28",
-   "verified_date": "2026-12-28",
-   "tier": "B",
-   "power_rank": 50,
-   "tier_reason": "B basic fallback: paid surface with unknown/unproven top-model value; only if Wali chooses to pay.",
-   "signup_priority": "fallback"
+   "verified": "2026-12-29",
+   "verified_date": "2026-12-29",
+   "tier": "A",
+   "power_rank": 61,
+   "tier_reason": "A (corrected v5.3): DeepSeek V4.1 Flash 1214 uncensored at api.openuncensored.com, fast claimed decode; paid-only.",
+   "signup_priority": "paid-only"
   },
   {
    "id": "experiential",
@@ -2035,7 +2039,7 @@
    "verified_date": "2026-12-29",
    "tier": "A",
    "power_rank": 3,
-   "tier_reason": "A top voice: Aura-2, $200 one-time no-expiry pool shared with STT — one signup covers both.",
+   "tier_reason": "A top voice: Aura-2, $200 one-time no-expiry pool shared with STT \u2014 one signup covers both.",
    "signup_priority": "now"
   },
   {
@@ -2502,7 +2506,7 @@
    "priority": 2,
    "tier": "A",
    "power_rank": 1,
-   "tier_reason": "A top search: $10/mo credit resets (~2,500 Lite) + $10 onboarding, no payment method — best renewing allowance.",
+   "tier_reason": "A top search: $10/mo credit resets (~2,500 Lite) + $10 onboarding, no payment method \u2014 best renewing allowance.",
    "signup_priority": "now"
   },
   {
@@ -2813,7 +2817,7 @@
    "priority": 2,
    "tier": "A",
    "power_rank": 2,
-   "tier_reason": "A top browser: $30 one-time (~300 browser-hours), 10 concurrent; 90-day validity reported — claim when ready, OSS self-host option.",
+   "tier_reason": "A top browser: $30 one-time (~300 browser-hours), 10 concurrent; 90-day validity reported \u2014 claim when ready, OSS self-host option.",
    "signup_priority": "now"
   },
   {
@@ -3172,7 +3176,7 @@
    "priority": 1,
    "tier": "A",
    "power_rank": 1,
-   "tier_reason": "A top domain: free yourname.eu.org; manual approval weeks-months, needs Cloudflare free DNS first — apply early.",
+   "tier_reason": "A top domain: free yourname.eu.org; manual approval weeks-months, needs Cloudflare free DNS first \u2014 apply early.",
    "signup_priority": "now"
   },
   {
@@ -3366,7 +3370,7 @@
    "priority": 4,
    "tier": "B",
    "power_rank": 3,
-   "tier_reason": "B basic fallback hosting: current 512MB sleepy host, 750h/mo shared workspace — protect SKY MD hours.",
+   "tier_reason": "B basic fallback hosting: current 512MB sleepy host, 750h/mo shared workspace \u2014 protect SKY MD hours.",
    "signup_priority": "fallback"
   },
   {
@@ -5130,7 +5134,7 @@
   {
    "id": "cai-aliasrobotics",
    "provider": "Alias Robotics",
-   "name": "CAI (Cybersecurity AI) — ARCHIVED",
+   "name": "CAI (Cybersecurity AI) \u2014 ARCHIVED",
    "type": "tool",
    "base": "https://github.com/aliasrobotics/cai",
    "base_url": "https://github.com/aliasrobotics/cai",
@@ -5229,13 +5233,13 @@
     "--skip-download --write-subs --write-auto-subs --write-info-json"
    ],
    "free": "Unlicense open source; self-hosted CLI (PyInstaller bundles include GPLv3+ components)",
-   "free_allowance": "Self-hosted, no quota; timedtext may 429 — throttle, do not defeat limits",
+   "free_allowance": "Self-hosted, no quota; timedtext may 429 \u2014 throttle, do not defeat limits",
    "signup": "https://github.com/yt-dlp/yt-dlp",
    "signup_route": "pip install yt-dlp / official release binary (verify checksums)",
    "env": "",
    "env_var": "",
    "card_required": false,
-   "risk": "med: media downloading can violate YouTube ToS — research use is metadata/captions; not installed on current VM",
+   "risk": "med: media downloading can violate YouTube ToS \u2014 research use is metadata/captions; not installed on current VM",
    "gpu": false,
    "category": "selfhost",
    "uncensored": false,
@@ -5301,7 +5305,7 @@
    "signup_route": "npx -y @context-dot-dev/blood-browser markdown <url> (pin a version; see docs/BLOOD_BROWSER.md)",
    "env": "BLOOD_BROWSER_PATH",
    "category": "selfhost",
-   "risk": "HIGH for secrets: pre-alpha, unaudited TLS, no security audit — PUBLIC PAGES ONLY, never logins/passwords/tokens; identifies as bot; no audio/video playback; maker benchmarks not independently reproduced",
+   "risk": "HIGH for secrets: pre-alpha, unaudited TLS, no security audit \u2014 PUBLIC PAGES ONLY, never logins/passwords/tokens; identifies as bot; no audio/video playback; maker benchmarks not independently reproduced",
    "tier": "B",
    "power_rank": 9,
    "priority": 909,
@@ -5368,7 +5372,7 @@
    "signup_route": "own Telegram account + own API key; encrypted SECONDARY copy only",
    "env": "",
    "category": "selfhost",
-   "risk": "BACKUP-ONLY WARNING: beta (uploads can lag, deletes sync both ways, lose the Telegram account = lose the drive), unofficial-client/ToS risk if abused as bulk dump; NEVER the only copy of sessions/memory — proper backups stay VPS disk + export",
+   "risk": "BACKUP-ONLY WARNING: beta (uploads can lag, deletes sync both ways, lose the Telegram account = lose the drive), unofficial-client/ToS risk if abused as bulk dump; NEVER the only copy of sessions/memory \u2014 proper backups stay VPS disk + export",
    "tier": "B",
    "power_rank": 11,
    "priority": 911,
@@ -5377,6 +5381,106 @@
    "base_url": "https://github.com/search?q=teledisco+telegram+drive",
    "free_allowance": "Beta: mounts your OWN Telegram account as a virtual drive; displayed \"1 PB\" is cosmetic, not a Telegram allocation; use your own Telegram app key (shared keys rate-limited)",
    "env_var": ""
+  },
+  {
+   "id": "computecheap",
+   "provider": "Compute Cheap",
+   "name": "Compute Cheap",
+   "type": "llm",
+   "base": "https://inference.compute.cheap/v1",
+   "base_url": "https://inference.compute.cheap/v1",
+   "models": [
+    "deepseek-v4.1-flash-1214-uncensored"
+   ],
+   "model_examples": [
+    "deepseek-v4.1-flash-1214-uncensored"
+   ],
+   "free": "none; prepaid, min top-up ~$15 crypto/$25 card (verify)",
+   "free_allowance": "none; prepaid",
+   "signup": "https://compute.cheap/app/api-keys",
+   "signup_route": "https://compute.cheap/app/api-keys",
+   "env": "COMPUTE_CHEAP_API_KEY",
+   "env_var": "COMPUTE_CHEAP_API_KEY",
+   "card_required": true,
+   "risk": "med: speed self-reported, no SLA; verify tok/s live before S routing",
+   "gpu": true,
+   "category": "paid",
+   "uncensored": true,
+   "verified": "2026-12-29",
+   "verified_date": "2026-12-29",
+   "tier": "S",
+   "power_rank": 13,
+   "tier_reason": "S model (DeepSeek V4.1 Flash 1214 abliterated) + fastest claimed decode; paid-only, demote if live tok/s disappoints.",
+   "signup_priority": "paid-only"
+  },
+  {
+   "id": "xfield",
+   "provider": "Brutal AI (XField)",
+   "name": "XField by Brutal AI",
+   "type": "llm",
+   "base": "https://xfield.cloud.brutal.ai/api/v1",
+   "base_url": "https://xfield.cloud.brutal.ai/api/v1",
+   "models": [
+    "deepseek-v4.1-flash-1214-uncensored",
+    "deepseek-v4.1-flash-1017-uncensored",
+    "ergo-1.0-uncensored"
+   ],
+   "model_examples": [
+    "deepseek-v4.1-flash-1214-uncensored",
+    "deepseek-v4.1-flash-1017-uncensored",
+    "ergo-1.0-uncensored"
+   ],
+   "free": "none for API; prepaid from $10",
+   "free_allowance": "none for API; prepaid from $10",
+   "signup": "https://xfield.cloud.brutal.ai/sign-up",
+   "signup_route": "https://xfield.cloud.brutal.ai/sign-up",
+   "env": "XFIELD_API_KEY",
+   "env_var": "XFIELD_API_KEY",
+   "card_required": true,
+   "risk": "med: speed is vendor's own test; EU-hosted, AUP applies",
+   "gpu": true,
+   "category": "paid",
+   "uncensored": true,
+   "verified": "2026-12-29",
+   "verified_date": "2026-12-29",
+   "tier": "S",
+   "power_rank": 14,
+   "tier_reason": "S abliterated lineup (DeepSeek V4.1/Kimi K3.1/GLM/Qwen) with fast claimed decode; paid-only.",
+   "signup_priority": "paid-only"
+  },
+  {
+   "id": "trustedrouter",
+   "provider": "TrustedRouter",
+   "name": "TrustedRouter",
+   "type": "llm",
+   "base": "https://api.trustedrouter.com/v1",
+   "base_url": "https://api.trustedrouter.com/v1",
+   "models": [
+    "coralbricks/qwen4-35b-a3b-abliterated",
+    "benthecarman/deepseek-v4.1-flash-1214-uncensored",
+    "lyber/deepseek-v4.1-flash-1214-abliterated"
+   ],
+   "model_examples": [
+    "coralbricks/qwen4-35b-a3b-abliterated",
+    "benthecarman/deepseek-v4.1-flash-1214-uncensored"
+   ],
+   "free": "starter credit claimed, card-free (verify amount)",
+   "free_allowance": "starter credit claimed (verify)",
+   "signup": "https://trustedrouter.com",
+   "signup_route": "https://trustedrouter.com",
+   "env": "TRUSTEDROUTER_API_KEY",
+   "env_var": "TRUSTEDROUTER_API_KEY",
+   "card_required": false,
+   "risk": "med: router markup +5.5%; pin uncensored ids, never auto/cheap/fast aliases",
+   "gpu": true,
+   "category": "trial",
+   "uncensored": true,
+   "verified": "2026-12-29",
+   "verified_date": "2026-12-29",
+   "tier": "A",
+   "power_rank": 60,
+   "tier_reason": "A: measured fast abliterated routes (475ms TTFT Qwen4 35B) + starter credit; verify credit live.",
+   "signup_priority": "verify-first"
   }
  ]
 }

@@ -1,205 +1,499 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>W Agent by Muhammed Wali</title><link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0b0e1e">
-<style>
-:root{--bg:#070812;--card:#11142a;--line:#232850;--txt:#e8eaff;--mut:#9aa3d0;--acc:#00e5ff;--acc2:#ff2e63;--ok:#2ee66b;--warn:#ffb020}
-body.light{--bg:#eef0ff;--card:#fff;--line:#c9cdf5;--txt:#141736;--mut:#5a608f}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt);height:100dvh;display:flex;flex-direction:column}
-header{padding:10px 14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0b0e1e,#1a0b2e)}
-body.light header{background:#fff}h1{font-size:17px;margin:0;flex:1}h1 span{color:var(--acc)}
-select,input,textarea,button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit}
-button{cursor:pointer}button.primary{background:linear-gradient(90deg,var(--acc),#7c4dff);color:#fff;border:0;font-weight:700}
-nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}nav button{flex:1 1 auto}nav button.on{border-color:var(--acc);color:var(--acc)}
-main{flex:1;overflow:auto;padding:12px;max-width:860px;width:100%;margin:0 auto}
-.msg{margin:10px 0;padding:11px 13px;border-radius:14px;white-space:pre-wrap;word-break:break-word;line-height:1.45}
-.user{background:#1c2a5e;margin-left:12%}.assistant{background:var(--card);border:1px solid var(--line);margin-right:6%}
-.meta{font-size:11px;color:var(--mut);margin-top:6px}.tool{border:1px dashed var(--line);border-radius:12px;padding:9px;margin:8px 0;font-size:13px}
-.tool b{color:var(--acc)}.tool pre{white-space:pre-wrap;max-height:220px;overflow:auto;font-size:12px;color:var(--mut)}
-.approve{border:1px solid var(--warn);border-radius:12px;padding:12px;margin:10px 0}.approve button{margin-right:8px}
-.badge{background:#3a0d22;color:#ff7aa8;border-radius:20px;padding:1px 8px;font-size:11px}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#555;margin-right:6px}
-.dot.ok{background:var(--ok)}.dot.bad{background:var(--acc2)}.dot.cfg{background:var(--warn)}
-footer{padding:10px;border-top:1px solid var(--line);max-width:860px;width:100%;margin:0 auto}
-.row{display:flex;gap:8px}.row textarea{flex:1;resize:none;min-height:46px;max-height:130px}
-.small{font-size:12px;color:var(--mut)}.prov{border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
-.todo{padding:8px;border:1px solid var(--line);border-radius:10px;margin:6px 0}
-.hidden{display:none}#login{max-width:380px;margin:12vh auto;padding:20px}
-label{display:block;margin:12px 0 4px;font-size:13px;color:var(--mut)}
-</style></head><body>
-<div id="login" class="hidden"><h1>W <span>Agent</span></h1>
-<p class="small">by Muhammed Wali · uncensored models only</p>
-<input id="pw" type="password" placeholder="Agent password" style="width:100%">
-<p><button class="primary" id="loginBtn" style="width:100%">Enter</button></p><p id="loginErr" class="small"></p></div>
-<div id="app" class="hidden" style="display:flex;flex-direction:column;height:100dvh">
-<div id="w-mascot-root"></div>
-<header><h1>W <span>Agent</span></h1>
-<select id="provider" title="Provider"></select><select id="model" title="Model"></select>
-<button id="installBtn" class="hidden">Install</button><button id="themeBtn">◐</button></header>
-<nav><button data-tab="chat" class="on">Chat</button><button data-tab="tasks">Tasks</button>
-<button data-tab="connect">Connect</button><button data-tab="plugins">Plugins</button>
-<button data-tab="stack">Stack</button><button data-tab="files">Files</button>
-<button data-tab="providers">APIs</button><button data-tab="catalog">Catalog</button><button data-tab="fleet">Fleet</button><button data-tab="tools">★ Tools</button><button data-tab="godeye">👁 God Eye</button>
-<button data-tab="media">Media</button><button data-tab="terminal">Terminal</button>
-<button data-tab="call">Call</button><button data-tab="topapis">Top APIs</button>
-<button data-tab="traces">Traces</button><button data-tab="quota">Quota</button>
-<button data-tab="eval">Eval</button><button data-tab="features">Features</button>
-<button data-tab="subagents">Subagents</button><button data-tab="settings">Settings</button></nav>
-<div id="dbBanner" class="small" style="padding:6px 12px"></div>
-<main>
-<section id="tab-chat"><div class="row" style="margin-bottom:8px">
-<select id="chatSel" title="Per-chat isolated workspace"></select>
-<button id="newChat">＋ New chat</button>
-<label class="small"><input type="checkbox" id="reflect"> Critic</label>
-<label class="small"><input type="checkbox" id="planner"> Planner</label></div>
-<div id="log"></div><div id="status" class="small"></div></section>
-<section id="tab-tasks" class="hidden"><h3>Task board</h3><div id="plan"><p class="small">Give a goal in Chat — plan appears here.</p></div>
-<h3>Reminders</h3><div id="reminders" class="small">None</div>
-<h3>Goals</h3><div id="goals"></div><h3>Tracking</h3><div id="tracking"></div>
-<h3>Feed</h3><div id="feed"></div><h3>Ideas</h3><div id="ideas"></div>
-<h3>Schedules</h3><div id="schedules"></div></section>
-<section id="tab-connect" class="hidden"><h3>Connect any account</h3>
-<p class="small">Tokens encrypted in server vault (AES-256-GCM). Writes need approval. OAuth needs your own app credentials in env.</p>
-<div id="connectors"></div></section>
-<section id="tab-plugins" class="hidden"><h3>Plugins</h3><div id="pluginsInstalled"></div>
-<h3>Gallery (uncensored/agent, license-checked)</h3><div id="pluginsGallery"></div>
-<h3>Install from GitHub / paste manifest</h3>
-<input id="pluginUrl" placeholder="https://github.com/owner/repo" style="width:100%">
-<p><button id="pluginInstallUrl" class="primary">Install from GitHub</button></p>
-<textarea id="pluginManifest" rows="6" style="width:100%" placeholder='{"name":"My Tool","type":"js","permissions":[],"code":"(args)=>args.x*2"}'></textarea>
-<p><button id="pluginInstallManifest">Install manifest (approval)</button></p>
-<p class="small">Types: mcp · rest · js (sandboxed, approval) · prompt/skill · theme. Permissions declared in manifest.</p></section>
-<section id="tab-stack" class="hidden"><h3>🔥 Uncensored Stack — installed stuff</h3><div id="stack"></div></section>
-<section id="tab-files" class="hidden"><h3>Workspace (ephemeral)</h3><div id="files"></div>
-<p><a href="/api/files/download"><button>⬇ Download workspace zip</button></a>
-<button id="refreshFiles">Refresh</button></p></section>
-<section id="tab-providers" class="hidden"><h3>Uncensored APIs</h3><div id="provs"></div></section>
-<section id="tab-catalog" class="hidden"><h3>🔓 Provider Catalog / Router</h3>
-<p class="small" id="catalogNote"></p>
-<input id="catalogSearch" placeholder="Search provider/model/category…" style="width:100%">
-<div id="catalog"></div>
-<h3>📊 Quota / reliability dashboard</h3><div id="dashboard" class="small"></div>
-<p><button id="evalBtn">▶ Run eval harness</button></p><div id="evalOut" class="small"></div></section>
-<section id="tab-fleet" class="hidden"><h3>🛰 Browser Fleet — parallel tasks + live view</h3>
-<p class="small">RAM-profile pool of Chromium slots (VPS). Takeover freezes the agent and streams live frames; hand back resumes it. On Render free (no Chromium) tasks fail honestly — use browser-lite in Chat.</p>
-<div class="row"><input id="fleetGoal" placeholder="Goal or URL for a parallel browser task…" style="flex:1">
-<button id="fleetSubmit" class="primary">Submit task</button><button id="fleetRefresh">Refresh</button></div>
-<div id="fleetStatus" class="small" style="margin:8px 0"></div>
-<img id="fleetFrame" alt="Fleet live view" style="max-width:100%;border:1px solid var(--line);border-radius:12px;display:none">
-<div id="fleetTasks"></div></section>
-<section id="tab-tools" class="hidden"><h3>★ Tools — every installed agent tool</h3>
-<p class="small">Flagship first: <b>Bloodshot</b> film studio install profile + <b>Blood Browser</b>
-(optional 26MB headless lane — pre-alpha, unaudited TLS: <b>public pages only, no logins/secrets</b>;
-guide <code>docs/BLOOD_BROWSER.md</code>) + interactive <b>browser fleet</b> (live view / takeover /
-handback / tabs). Dots: <span style="color:#16a34a">●</span> installed/configured ·
-<span style="color:#d97706">●</span> missing key/binary (hover for what to set).</p>
-<div class="row" style="flex-wrap:wrap;gap:6px;margin:8px 0">
-<select id="toolsCat" title="Category"><option value="">All categories</option></select>
-<select id="toolsStatus" title="Status"><option value="">All statuses</option>
-<option>installed</option><option>configured</option><option>missing-key</option></select>
-<select id="toolsTier" title="Tier"><option value="">All tiers</option>
-<option>S</option><option>A</option><option>B</option></select>
-<button id="toolsRefresh">Refresh</button>
-<button id="toolsFleet">🛰 Fleet live view / takeover / tabs</button>
-<button id="toolsFilm">🎬 Bloodshot film studio</button></div>
-<div id="tools" class="small"></div></section>
-<section id="tab-godeye" class="hidden"><h3>👁 God Eye — everything Wali runs, one eye</h3>
-<p class="small">VPS CPU/RAM/disk · Docker · GPU · terminal + browser fleet · tool stats ·
-provider health/quota · threshold alerts. Behind your login; secrets are redacted
-server-side and never collected. Docker/GPU honestly show unavailable on Render free.</p>
-<div id="godEye"></div>
-<h4>GitHub repo scanner</h4>
-<div class="row"><input id="geRepo" placeholder="owner/repo or github.com URL" style="flex:1">
-<button id="geScan" class="primary">Scan repo</button></div>
-<div id="geScanOut" class="small" style="margin:8px 0"></div>
-<h4>Self-running terminal task</h4>
-<p class="small">Read-only allowlist (uptime, df, free, docker ps, git status…) auto-runs on
-schedule. Anything else is held for your approval — the agent can never self-approve.</p>
-<div class="row" style="flex-wrap:wrap;gap:6px"><input id="geTaskName" placeholder="name">
-<input id="geTaskCmd" placeholder="command, e.g. df -h" style="flex:1">
-<button id="geTaskAdd">Add task</button><button id="geRefresh">Refresh</button></div>
-<div id="geTaskOut" class="small" style="margin-top:8px"></div></section>
-<section id="tab-media" class="hidden"><h3>🎬 Media Studio + Film</h3>
-<p class="small">Image/video gen+edit across free/local/paid routes (Pollinations keyless, AI Horde, Cloudflare, ComfyUI/SD-WebUI local, Venice/NanoGPT paid). Results save into this chat's media folder.</p>
-<div id="mediaProviders" class="small"></div>
-<div class="row" style="margin:8px 0"><select id="mediaTool">
-<option value="media_image_gen">Image generate</option><option value="media_video_gen">Video generate</option>
-<option value="media_image_edit">Image edit (path in prompt box 2)</option>
-<option value="media_upscale">Upscale</option><option value="media_bg_remove">Remove background</option></select>
-<input id="mediaPrompt" placeholder="Prompt…" style="flex:1"><button id="mediaGo" class="primary">Generate</button></div>
-<input id="mediaPath" placeholder="Input image path in chat workspace (edit/upscale/bg only), e.g. media/x.png" style="width:100%">
-<div id="mediaOut" class="small" style="margin-top:8px"></div>
-<h3>🎞 Film studio (code-first DSL)</h3>
-<textarea id="filmScript" rows="7" style="width:100%">film "Copper Relay" fps=30 width=1280 height=720 bpm=120
-scene intro duration=2.5
-  shot lamp kind=2d prompt="copper lamp fading on, dark room" duration=2.5
-  beat at=0 cue=lamp-on
-scene outro duration=2
-  shot cup kind=3d prompt="path-traced ceramic cup on table" duration=2</textarea>
-<p><button id="filmPlan">Render plan (dry-run)</button> <button id="filmExport">Export project</button></p>
-<div id="filmOut" class="small"></div></section>
-<section id="tab-terminal" class="hidden"><h3>⌨ Terminal — your shell, agent continues</h3>
-<p class="small">Persistent per-chat shell (PTY on VPS full image, pipe fallback elsewhere). Typing takes over and freezes agent commands; hand back to resume. Destructive agent commands need your approval below.</p>
-<div id="termHost" style="height:420px;border:1px solid var(--line);border-radius:12px;overflow:hidden"></div>
-<div id="termApprovals" style="margin-top:8px"></div>
-<p class="small" id="termStatus"></p></section>
-<section id="tab-call" class="hidden"><h3>📞 Voice Call — talk to W Agent</h3>
-<p class="small">Live in-app call (not a phone/PSTN call; tab must stay open, HTTPS mic). STT/TTS: local Whisper/Kokoro if configured, else Deepgram/Cartesia/ElevenLabs/Groq keys.</p>
-<div class="prov" style="text-align:center">
-<div id="callState" style="font-size:20px;font-weight:700">idle</div>
-<div id="callTimer" class="small">00:00</div>
-<p><button id="callStart" class="primary">Start call</button>
-<button id="callMute">Mute</button><button id="callPtt">Hold to talk (PTT)</button>
-<button id="callEnd">End</button></p>
-<label class="small">Voice <select id="callVoice"><option>default</option><option>female</option>
-<option>male</option><option>narrator</option><option>roast</option><option>fast</option></select></label>
-<label class="small"><input type="checkbox" id="callSpeaker" checked> Speaker</label></div>
-<h4>Transcript</h4><div id="callTranscript" class="small"></div></section>
-<section id="tab-topapis" class="hidden"><h3>🏆 Top APIs — S/A/B tiers</h3>
-<p class="small">Power-first by default: substantive work S→A→B, trivial work A-workhorse first so scarce S credits are preserved. Cheapest-surface burns free/keyless first (B still last).</p>
-<div class="row"><select id="routingMode"><option value="power-first">Power-first (S/A/B)</option>
-<option value="cheapest-surface">Cheapest-surface</option></select>
-<button id="routingSave" class="primary">Apply routing</button>
-<select id="topTier"><option value="">All tiers</option><option>S</option><option>A</option><option>B</option></select>
-<button id="topRefresh">Refresh</button></div>
-<div id="routingInfo" class="small" style="margin:8px 0"></div><div id="topApis"></div></section>
-<section id="tab-traces" class="hidden"><h3>🛰 Traces timeline</h3>
-<p><button id="refreshTraces">Refresh</button> <button id="isoBtn">▶ Isolation test</button></p>
-<div id="traces" class="small"></div><h3>Audit</h3><div id="audit" class="small"></div></section>
-<section id="tab-quota" class="hidden"><h3>📊 Quota / cost dashboard</h3>
-<p><button id="refreshQuota">Refresh</button></p><div id="quota" class="small"></div></section>
-<section id="tab-eval" class="hidden"><h3>🧪 Eval harness</h3>
-<p><button id="evalBtn2" class="primary">▶ Run eval</button>
-<button id="evalMockBtn">▶ Run mock eval (no key)</button></p>
-<div id="evalOut2" class="small"></div><h3>History</h3><div id="evalHist" class="small"></div></section>
-<section id="tab-features" class="hidden"><h3>✅ Feature checklist</h3>
-<input id="featSearch" placeholder="Filter features…" style="width:100%">
-<div id="features" class="small"></div></section>
-<section id="tab-subagents" class="hidden"><h3>🤖 Subagent board</h3>
-<p><button id="refreshSubs">Refresh</button></p>
-<textarea id="subTasks" rows="4" style="width:100%" placeholder="One subtask per line — run in parallel"></textarea>
-<p><button id="spawnSubs" class="primary">Spawn parallel subagents</button></p>
-<div id="subs" class="small"></div></section>
-<section id="tab-settings" class="hidden"><h3>Settings</h3>
-<label>System prompt</label><textarea id="sys" rows="6" style="width:100%"></textarea>
-<label>Temperature <span id="tempVal"></span></label><input id="temp" type="range" min="0" max="1.5" step="0.1" style="width:100%">
-<label>Max agent steps</label><input id="steps" type="number" min="1" max="25" style="width:100%">
-<label><input type="checkbox" id="tts"> Speak replies (TTS)</label>
-<p><button id="saveSettings" class="primary">Save</button> <button id="clearChat">Clear chat</button>
-<button id="logout">Logout</button></p>
-<p><a href="/api/export"><button>⬇ Export data (no secrets)</button></a>
-<button id="importBtn">⬆ Import</button><input id="importFile" type="file" accept=".json" class="hidden"></p>
-<div id="dbInfo" class="small"></div>
-<p class="small">Shortcuts: Enter send · Shift+Enter newline · Ctrl+K focus · Ctrl+1..8 tabs</p></section>
-</main>
-<footer><div class="row">
-<button id="mic" title="Voice input">🎤</button>
-<button id="imgBtn" title="Attach image (vision models)">🖼</button>
-<input id="img" type="file" accept="image/*" class="hidden">
-<textarea id="input" placeholder="Give W Agent a task… e.g. search web, check my repos, deploy…"></textarea>
-<button id="send" class="primary">Send</button></div>
-<div id="imgName" class="small"></div></footer></div>
+<title>W Agent by Muhammed Wali</title>
+<meta name="description" content="W Agent by Muhammed Wali — your advanced personal agent. Chats, computer, terminal, browser fleet, tools and voice in one place.">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#070812">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230b0e1e'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='%2300e5ff' font-family='sans-serif' font-weight='bold'%3EW%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/css/app.css?v=5.4.0">
 <link rel="stylesheet" href="/vendor/xterm.css">
+<script>try{if(localStorage.getItem('wa_theme')==='light'){document.documentElement.dataset.theme='light';}}catch(e){}</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12Z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/></symbol>
+<symbol id="i-tasks" viewBox="0 0 24 24"><path d="m4 12 2.5 2.5L11 10M4 19l2.5 2.5L11 17M14 6h7M14 12h7M14 18h7"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v4"/></symbol>
+<symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 4a2 2 0 1 1 4 0h6v6a2 2 0 1 0 0 4v6h-6a2 2 0 1 1-4 0H4v-6a2 2 0 1 0 0-4V4h6Z"/></symbol>
+<symbol id="i-stack" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5"/></symbol>
+<symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4a2 2 0 0 1 2-2h14v18H6a2 2 0 0 0-2 2V4ZM4 20a2 2 0 0 1 2-2h14"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 9h18M3 15h18M8 5v14M16 5v14"/></symbol>
+<symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 5H5a3 3 0 0 0 3 4M16 5h3a3 3 0 0 1-3 4M12 13v4M8 21h8M10 17h4l.5 4h-5L10 17Z"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="2.8"/><path d="M4 5.5v13c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8v-13M4 12c0 1.5 3.6 2.8 8 2.8s8-1.3 8-2.8"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 5.8v5.4c0 4.6 3 7.7 7 9.3 4-1.6 7-4.7 7-9.3V5.8L12 3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+<symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 3h4M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3M7.5 15h9"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9Z"/></symbol>
+<symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h5"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8A2 2 0 0 1 21 9.5v8A2 2 0 0 1 19 19.5H5A2 2 0 0 1 3 17.5v-10Z"/></symbol>
+<symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.5 6.5a4.2 4.2 0 0 1 5.6-4L17.5 5l1.5 3 3-1a4.2 4.2 0 0 1-5.5 4.6L8 20.2a2 2 0 0 1-2.8-2.8l8.6-8.6a4.2 4.2 0 0 1 .7-2.3Z"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 4h4l1.5 4.5L8 10a12 12 0 0 0 6 6l1.5-2.5L20 15v4a2 2 0 0 1-2.2 2A17 17 0 0 1 3 6.2 2 2 0 0 1 5 4Z"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></symbol>
+<symbol id="i-attach" viewBox="0 0 24 24"><path d="m20 12.5-8.2 8.2a5 5 0 0 1-7-7L13 5.5a3.3 3.3 0 0 1 4.7 4.7l-8.2 8.2a1.7 1.7 0 0 1-2.4-2.4l7.4-7.4"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></symbol>
+<symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2.5"/><path d="M9 20.5h6M12 16.5v4"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+<symbol id="i-retry" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5V8h-4.5"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4L16.5 4.5Z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4h5v3M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M4 20h16"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 8l5-5 5 5M4 20h16"/></symbol>
+<symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 8l-4 4 4 4M6 12h10"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></symbol>
+<symbol id="i-collapse" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.8 20h18.4L12 3.5ZM12 10v4.5M12 17.5h.01"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+</defs></svg>
+
+<!-- ===== auth / landing ===== -->
+<div id="loginView" class="hidden">
+  <div class="login-card">
+    <div id="mascotLogin" class="mascot-slot mascot-lg" aria-hidden="true"></div>
+    <h1>W <span class="grad">Agent</span></h1>
+    <p class="login-sub">by Muhammed Wali · your advanced personal agent</p>
+    <div class="auth-tabs" role="tablist">
+      <button id="tabSignup" class="auth-tab" role="tab">Sign up</button>
+      <button id="tabLogin" class="auth-tab active" role="tab">Log in</button>
+    </div>
+    <p id="authHint" class="small auth-hint"></p>
+    <label class="field"><span>Username</span>
+      <input id="authUser" autocomplete="username" placeholder="e.g. wali"></label>
+    <label class="field"><span>Password</span>
+      <input id="pw" type="password" autocomplete="current-password" placeholder="Your password"></label>
+    <label class="field hidden" id="pw2Wrap"><span>Confirm password</span>
+      <input id="pw2" type="password" autocomplete="new-password" placeholder="Repeat password (8+ characters)"></label>
+    <button id="loginBtn" class="btn btn-primary btn-block">Log in</button>
+    <p id="loginErr" class="form-error" role="alert"></p>
+    <div class="auth-divider"><span>or</span></div>
+    <button id="guestBtn" class="btn btn-ghost btn-block"><svg class="ic"><use href="#i-clock"/></svg>Continue without login</button>
+    <p class="small login-note">Guest = temporary chat only, not saved. Sign up to save chats and unlock the computer, tools, terminal and voice. First account created becomes the owner.</p>
+  </div>
+</div>
+
+<!-- ===== app shell ===== -->
+<div id="app" class="app-shell hidden">
+  <aside id="sidebar" class="sidebar" aria-label="Chats and navigation">
+    <div class="side-brand">
+      <div id="mascotSide" class="mascot-slot mascot-sm" aria-hidden="true"></div>
+      <div class="brand-text"><div class="brand-name">W <span>Agent</span></div>
+      <div class="brand-sub">by Muhammed Wali</div></div>
+      <button id="sideCloseBtn" class="icon-btn side-close" aria-label="Close sidebar"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <button id="newChatBtn" class="new-chat-btn"><svg class="ic"><use href="#i-plus"/></svg><span>New chat</span><kbd>Ctrl K</kbd></button>
+    <div class="chat-search"><svg class="ic"><use href="#i-search"/></svg>
+      <input id="chatSearch" type="search" placeholder="Search chats…" aria-label="Search chats"></div>
+    <div class="nav-label">Saved chats</div>
+    <div id="chatList" class="chat-list" role="list"></div>
+    <nav class="side-nav" aria-label="Workspace">
+      <div class="nav-label">Agent</div>
+      <button class="nav-item active" data-view="chat"><svg class="ic"><use href="#i-chat"/></svg><span>Chat</span></button>
+      <button class="nav-item owner-only" data-view="tasks"><svg class="ic"><use href="#i-tasks"/></svg><span>Tasks &amp; plan</span></button>
+      <button class="nav-item owner-only" data-view="subagents"><svg class="ic"><use href="#i-bot"/></svg><span>Subagents</span></button>
+      <div class="nav-label owner-only">Computer</div>
+      <button class="nav-item owner-only" data-computer="fleet"><svg class="ic"><use href="#i-globe"/></svg><span>Browser fleet</span></button>
+      <button class="nav-item owner-only" data-computer="terminal"><svg class="ic"><use href="#i-term"/></svg><span>Terminal</span></button>
+      <button class="nav-item owner-only" data-computer="files"><svg class="ic"><use href="#i-folder"/></svg><span>Files</span></button>
+      <button class="nav-item owner-only" data-computer="tools"><svg class="ic"><use href="#i-tools"/></svg><span>Tools</span></button>
+      <button class="nav-item owner-only" data-computer="godeye"><svg class="ic"><use href="#i-eye"/></svg><span>God Eye</span></button>
+      <div class="nav-label owner-only">Connect &amp; stack</div>
+      <button class="nav-item owner-only" data-view="connect"><svg class="ic"><use href="#i-plug"/></svg><span>Connect accounts</span></button>
+      <button class="nav-item owner-only" data-view="plugins"><svg class="ic"><use href="#i-puzzle"/></svg><span>Plugins</span></button>
+      <button class="nav-item owner-only" data-view="stack"><svg class="ic"><use href="#i-stack"/></svg><span>Stack</span></button>
+      <button class="nav-item owner-only" data-view="providers"><svg class="ic"><use href="#i-bolt"/></svg><span>AI providers</span></button>
+      <button class="nav-item owner-only" data-view="catalog"><svg class="ic"><use href="#i-book"/></svg><span>Provider catalog</span></button>
+      <button class="nav-item owner-only" data-view="topapis"><svg class="ic"><use href="#i-trophy"/></svg><span>Top APIs &amp; routing</span></button>
+      <button class="nav-item owner-only" data-view="media"><svg class="ic"><use href="#i-film"/></svg><span>Media studio</span></button>
+      <div class="nav-label owner-only">System</div>
+      <button class="nav-item owner-only" data-view="traces"><svg class="ic"><use href="#i-pulse"/></svg><span>Traces &amp; audit</span></button>
+      <button class="nav-item owner-only" data-view="quota"><svg class="ic"><use href="#i-chart"/></svg><span>Quota</span></button>
+      <button class="nav-item owner-only" data-view="storage"><svg class="ic"><use href="#i-db"/></svg><span>Storage</span></button>
+      <button class="nav-item owner-only" data-view="security"><svg class="ic"><use href="#i-shield"/></svg><span>Security</span></button>
+      <button class="nav-item owner-only" data-view="eval"><svg class="ic"><use href="#i-flask"/></svg><span>Eval harness</span></button>
+      <button class="nav-item owner-only" data-view="features"><svg class="ic"><use href="#i-check"/></svg><span>Features</span></button>
+      <button class="nav-item" data-view="settings"><svg class="ic"><use href="#i-gear"/></svg><span>Settings</span></button>
+    </nav>
+    <div class="side-foot">
+      <button id="installBtn" class="btn btn-ghost hidden"><svg class="ic"><use href="#i-download"/></svg>Install app</button>
+      <div class="user-chip"><span class="avatar-dot" id="userAvatar">W</span>
+        <span class="user-meta"><b id="userName">Wali</b><small id="sideVersion">W Agent v5.4.0</small></span>
+        <button id="sideThemeBtn" class="icon-btn" aria-label="Toggle theme"><svg class="ic"><use href="#i-sun"/></svg></button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <button id="menuBtn" class="icon-btn" aria-label="Open sidebar"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <button id="collapseBtn" class="icon-btn" aria-label="Collapse sidebar"><svg class="ic"><use href="#i-collapse"/></svg></button>
+      <div class="top-mascot">
+        <div id="mascotTop" class="mascot-slot mascot-md" aria-hidden="true"></div>
+        <div class="top-brand"><div class="top-title">W Agent</div>
+          <div id="mascotStatus" class="status-pill" role="status" aria-live="polite"><span class="pulse-dot"></span><span id="mascotStatusText">Ready</span></div>
+        </div>
+      </div>
+      <span id="tempBadge" class="temp-badge hidden"><svg class="ic"><use href="#i-clock"/></svg>Temporary chat — not saved</span>
+      <div class="top-spacer"></div>
+      <div class="model-picker" title="Provider and model">
+        <select id="provider" aria-label="Provider"></select>
+        <select id="model" aria-label="Model"></select>
+      </div>
+      <button id="computerBtn" class="icon-btn owner-only" aria-label="Toggle computer panel" title="Computer"><svg class="ic"><use href="#i-monitor"/></svg></button>
+      <button id="callBtn" class="call-btn owner-only" aria-label="Voice call with W Agent" title="Voice call"><svg class="ic"><use href="#i-phone"/></svg></button>
+      <button id="themeBtn" class="icon-btn" aria-label="Toggle theme"><svg class="ic"><use href="#i-sun"/></svg></button>
+      <button id="settingsBtn" class="icon-btn" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+    </header>
+    <div id="guestBanner" class="guest-banner hidden">
+      <span>You’re in a <b>temporary guest chat</b> — it disappears on refresh and tools/computer are locked.</span>
+      <button id="guestSignupBtn" class="btn btn-primary btn-sm">Sign up to save chats</button>
+    </div>
+    <div id="dbBanner" class="db-banner hidden"></div>
+
+    <main id="mainScroll" class="main-scroll">
+      <section id="view-chat" class="view active">
+        <div id="emptyState" class="empty-state">
+          <div id="mascotHero" class="mascot-slot mascot-hero" aria-hidden="true"></div>
+          <h1 class="hero-title">Hi, I’m <span class="grad-text">W Agent</span></h1>
+          <p class="hero-sub">Give me a task — I can search, browse, code, run terminal commands, manage your accounts and work while you watch my computer.</p>
+          <div class="chips">
+            <button class="chip" data-prompt="Search the web for the latest AI agent news and summarize the top 5 stories with links."><svg class="ic"><use href="#i-globe"/></svg>Search the web</button>
+            <button class="chip" data-prompt="Check my GitHub repositories and tell me which ones need attention."><svg class="ic"><use href="#i-stack"/></svg>Check my repos</button>
+            <button class="chip" data-prompt="Make a plan to grow my WhatsApp bot and save it as goals and tasks."><svg class="ic"><use href="#i-tasks"/></svg>Plan a project</button>
+            <button class="chip" data-prompt="Write and run a small script that shows system info, then explain the output."><svg class="ic"><use href="#i-term"/></svg>Code &amp; run</button>
+            <button class="chip" data-prompt="What tools and providers do you have available right now? List the best ones."><svg class="ic"><use href="#i-spark"/></svg>What can you do?</button>
+          </div>
+        </div>
+        <div id="log" class="log" aria-live="polite"></div>
+        <div id="statusLine" class="status-line hidden"></div>
+      </section>
+
+      <section id="view-tasks" class="view panel-view">
+        <div class="panel-head"><h2>Tasks &amp; plan</h2><p>Plan, goals, tracking, feed, ideas and schedules the agent keeps for you.</p></div>
+        <h3>Current plan</h3><div id="plan"><p class="empty-note">Give a goal in Chat — the plan appears here.</p></div>
+        <h3>Reminders</h3><div id="reminders" class="small">None</div>
+        <h3>Goals</h3><div id="goals"></div><h3>Tracking</h3><div id="tracking"></div>
+        <h3>Feed</h3><div id="feed"></div><h3>Ideas</h3><div id="ideas"></div>
+        <h3>Schedules</h3><div id="schedules"></div>
+      </section>
+
+      <section id="view-connect" class="view panel-view">
+        <div class="panel-head"><h2>Connect accounts</h2><p>Tokens are encrypted in the server vault (AES-256-GCM). Writes need your approval. OAuth needs your own app credentials in env.</p></div>
+        <div id="connectors"></div>
+      </section>
+
+      <section id="view-plugins" class="view panel-view">
+        <div class="panel-head"><h2>Plugins</h2><p>Installed plugins, gallery, and install from GitHub or a pasted manifest.</p></div>
+        <h3>Installed</h3><div id="pluginsInstalled"></div>
+        <h3>Gallery</h3><div id="pluginsGallery"></div>
+        <h3>Install from GitHub / manifest</h3>
+        <label class="field"><span>GitHub repo URL</span><input id="pluginUrl" placeholder="https://github.com/owner/repo"></label>
+        <p><button id="pluginInstallUrl" class="btn btn-primary">Install from GitHub</button></p>
+        <label class="field"><span>Manifest JSON</span>
+          <textarea id="pluginManifest" rows="6" placeholder='{"name":"My Tool","type":"js","permissions":[],"code":"(args)=>args.x*2"}'></textarea></label>
+        <p><button id="pluginInstallManifest" class="btn">Install manifest (approval)</button></p>
+        <p class="small">Types: mcp · rest · js (sandboxed, approval) · prompt/skill · theme.</p>
+      </section>
+
+      <section id="view-stack" class="view panel-view">
+        <div class="panel-head"><h2>Stack</h2><p>Everything installed and configured: database, providers, connectors, plugins, MCP/REST and packages.</p></div>
+        <div id="stack"></div>
+      </section>
+
+      <section id="view-providers" class="view panel-view">
+        <div class="panel-head"><h2>AI providers</h2><p>Configured model providers, health and models.</p></div>
+        <div id="provs"></div>
+      </section>
+
+      <section id="view-catalog" class="view panel-view">
+        <div class="panel-head"><h2>Provider catalog</h2><p id="catalogNote" class="small"></p></div>
+        <label class="field"><span>Search</span><input id="catalogSearch" placeholder="Search provider / model / category…"></label>
+        <div id="catalog"></div>
+        <h3>Quota / reliability dashboard</h3><div id="dashboard" class="small"></div>
+        <p><button id="evalBtn" class="btn">Run eval harness</button></p>
+        <div id="evalOut" class="small"></div>
+      </section>
+
+      <section id="view-media" class="view panel-view">
+        <div class="panel-head"><h2>Media studio</h2><p>Image/video generation and editing routes, plus the Bloodshot film studio.</p></div>
+        <div id="mediaProviders" class="small"></div>
+        <div class="row wrap">
+          <select id="mediaTool" aria-label="Media tool">
+            <option value="media_generate_image">Generate image</option>
+            <option value="media_generate_video">Generate video</option>
+            <option value="media_edit_image">Edit image</option>
+            <option value="media_upscale">Upscale</option>
+            <option value="media_remove_bg">Remove background</option>
+          </select>
+          <input id="mediaPrompt" placeholder="Prompt…" style="flex:1">
+          <button id="mediaGo" class="btn btn-primary">Generate</button>
+        </div>
+        <label class="field"><span>Input image path in chat workspace (edit/upscale/bg only)</span>
+          <input id="mediaPath" placeholder="media/x.png"></label>
+        <div id="mediaOut" class="small"></div>
+        <h3>Film studio</h3>
+        <label class="field"><span>Film script (DSL)</span>
+          <textarea id="filmScript" rows="7">film "Copper Relay" fps=30 width=1280 height=720 bpm=120
+scene "Opening" dur=4s
+  shot wide "city dawn, copper light"
+scene "Chase" dur=6s
+  shot tracking "runner through market"</textarea></label>
+        <p class="row"><button id="filmPlan" class="btn">Render plan (dry-run)</button>
+        <button id="filmExport" class="btn">Export project</button></p>
+        <div id="filmOut" class="small"></div>
+      </section>
+
+      <section id="view-topapis" class="view panel-view">
+        <div class="panel-head"><h2>Top APIs &amp; routing</h2><p>S/A/B tiers with power-first routing, or cheapest-surface.</p></div>
+        <div class="row wrap">
+          <select id="routingMode" aria-label="Routing mode">
+            <option value="power-first">Power-first (S/A/B)</option>
+            <option value="cheapest-surface">Cheapest-surface</option>
+          </select>
+          <button id="routingSave" class="btn btn-primary">Apply routing</button>
+          <select id="topTier" aria-label="Tier filter"><option value="">All tiers</option><option>S</option><option>A</option><option>B</option></select>
+          <button id="topRefresh" class="btn">Refresh</button>
+        </div>
+        <div id="routingInfo" class="small"></div><div id="topApis"></div>
+      </section>
+
+      <section id="view-traces" class="view panel-view">
+        <div class="panel-head"><h2>Traces &amp; audit</h2><p>Every agent step, tool call and audit event.</p></div>
+        <p class="row"><button id="refreshTraces" class="btn">Refresh</button>
+        <button id="isoBtn" class="btn">Run isolation test</button></p>
+        <div id="traces" class="small"></div><h3>Audit</h3><div id="audit" class="small"></div>
+      </section>
+
+      <section id="view-quota" class="view panel-view">
+        <div class="panel-head"><h2>Quota</h2><p>Provider calls, tokens, tool stats, memory and uptime.</p></div>
+        <p><button id="refreshQuota" class="btn">Refresh</button></p>
+        <div id="quota" class="small"></div>
+      </section>
+
+      <section id="view-storage" class="view panel-view">
+        <div class="panel-head"><h2>Storage federation</h2><p>Pooled storage across VPS/cloud backends, streamed to your phone.</p></div>
+        <p class="row"><button id="storageRefresh" class="btn btn-primary">Refresh dashboard</button>
+        <button id="storageHealth" class="btn">Probe backend health</button></p>
+        <div id="storageDash" class="small"></div><div id="storageOut" class="small"></div>
+      </section>
+
+      <section id="view-security" class="view panel-view">
+        <div class="panel-head"><h2>Security</h2><p>Defensive security subagents and the zSecurity catalog. Scans need a stored engagement allowlist.</p></div>
+        <div id="secStatus" class="small"></div>
+        <div class="row wrap">
+          <input id="zsecQ" placeholder="Search zSecurity tools (nmap, zap, burp…)" style="flex:1">
+          <button id="zsecSearch" class="btn btn-primary">Catalog</button>
+          <button id="zsecPath" class="btn">Learning path</button>
+          <button id="secExternal" class="btn">External agents</button>
+        </div>
+        <div id="secOut" class="small"></div>
+      </section>
+
+      <section id="view-eval" class="view panel-view">
+        <div class="panel-head"><h2>Eval harness</h2><p>Benchmark configured providers, or run the mock eval with no key.</p></div>
+        <p class="row"><button id="evalBtn2" class="btn btn-primary">Run eval</button>
+        <button id="evalMockBtn" class="btn">Run mock eval (no key)</button></p>
+        <div id="evalOut2" class="small"></div>
+        <h3>History</h3><div id="evalHist" class="small"></div>
+      </section>
+
+      <section id="view-features" class="view panel-view">
+        <div class="panel-head"><h2>Feature checklist</h2><p>Honest status of every W Agent capability.</p></div>
+        <label class="field"><span>Filter</span><input id="featSearch" placeholder="Filter features…"></label>
+        <div id="features" class="small"></div>
+      </section>
+
+      <section id="view-subagents" class="view panel-view">
+        <div class="panel-head"><h2>Subagents</h2><p>Spawn parallel subagents, one subtask per line.</p></div>
+        <label class="field"><span>Subtasks</span>
+          <textarea id="subTasks" rows="4" placeholder="One subtask per line — run in parallel"></textarea></label>
+        <p class="row"><button id="spawnSubs" class="btn btn-primary">Spawn parallel subagents</button>
+        <button id="refreshSubs" class="btn">Refresh board</button></p>
+        <div id="subs" class="small"></div>
+      </section>
+
+      <section id="view-settings" class="view panel-view">
+        <div class="panel-head"><h2>Settings</h2><p>Appearance, agent behaviour, voice, providers, connectors and account.</p></div>
+        <div class="card"><h3>Appearance</h3>
+          <label class="field"><span>Theme</span>
+            <select id="themeSelect"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+          <label class="field"><span>Mascot outfit</span>
+            <select id="mascotOutfit"><option value="default">Default</option><option value="cyan">Cyan</option><option value="violet">Violet</option><option value="gold">Gold</option></select></label>
+        </div>
+        <div class="card owner-only"><h3>Agent</h3>
+          <label class="field"><span>System prompt</span><textarea id="sys" rows="6"></textarea></label>
+          <label class="field"><span>Temperature <b id="tempVal"></b></span>
+            <input id="temp" type="range" min="0" max="1.5" step="0.1"></label>
+          <label class="field"><span>Max agent steps</span><input id="steps" type="number" min="1" max="40"></label>
+          <label class="switch-row"><span>Speak replies aloud (TTS)</span>
+            <span class="switch"><input type="checkbox" id="tts"><span></span></span></label>
+        </div>
+        <div class="card owner-only"><h3>Voice</h3>
+          <label class="field"><span>Call voice</span>
+            <select id="voiceSelect"><option value="default">Default</option><option value="female">Female</option><option value="male">Male</option></select></label>
+          <label class="field"><span>Speech speed <b id="voiceSpeedVal">1.0×</b></span>
+            <input id="voiceSpeed" type="range" min="0.6" max="1.6" step="0.1" value="1"></label>
+          <label class="switch-row"><span>Auto-speak agent replies in call</span>
+            <span class="switch"><input type="checkbox" id="autoSpeak" checked><span></span></span></label>
+          <p><button id="openCallBtn" class="btn"><svg class="ic"><use href="#i-phone"/></svg>Open voice call</button></p>
+        </div>
+        <div class="card owner-only"><h3>Providers &amp; connectors</h3>
+          <div id="settingsProviders" class="small"></div>
+          <h4>Connectors</h4><div id="settingsConnectors" class="small"></div>
+          <div id="dbInfo" class="small"></div>
+        </div>
+        <div class="card"><h3>Data &amp; account</h3>
+          <p class="row wrap">
+            <button id="saveSettings" class="btn btn-primary">Save settings</button>
+            <button id="clearChat" class="btn">Clear current chat</button>
+            <span class="owner-only"><a href="/api/export"><button class="btn" type="button"><svg class="ic"><use href="#i-download"/></svg>Export</button></a></span>
+            <span class="owner-only"><button id="importBtn" class="btn"><svg class="ic"><use href="#i-upload"/></svg>Import</button></span>
+            <input id="importFile" type="file" accept=".json" class="hidden">
+            <button id="logout" class="btn btn-danger"><svg class="ic"><use href="#i-logout"/></svg><span id="logoutLabel">Logout</span></button>
+          </p>
+          <p class="small">Export excludes secrets, vault and password hashes. Chats persist server-side per account.</p>
+        </div>
+        <div class="card about-card">
+          <div id="mascotAbout" class="mascot-slot mascot-md" aria-hidden="true"></div>
+          <div><h3>W Agent by Muhammed Wali</h3>
+          <p class="small">Version <b id="aboutVersion">5.4.0</b> · Saved chats, computer panel, 3D mascot, voice call, tools, fleet, terminal and God Eye.</p></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="composer-wrap">
+      <div id="attachPreview" class="attach-preview"></div>
+      <div class="composer">
+        <div class="composer-row">
+          <button id="attachBtn" class="icon-btn" aria-label="Attach image" title="Attach image"><svg class="ic"><use href="#i-attach"/></svg></button>
+          <input id="img" type="file" accept="image/*" class="hidden">
+          <textarea id="input" rows="1" placeholder="Give W Agent a task…" aria-label="Message W Agent"></textarea>
+          <button id="micBtn" class="icon-btn" aria-label="Voice input" title="Voice input"><svg class="ic"><use href="#i-mic"/></svg></button>
+          <button id="sendBtn" class="send-btn" aria-label="Send"><svg class="ic"><use href="#i-send"/></svg></button>
+          <button id="stopBtn" class="stop-btn hidden" aria-label="Stop generating"><svg class="ic"><use href="#i-stop"/></svg></button>
+        </div>
+        <div class="composer-bar">
+          <span id="brainPill" class="brain-pill" title="AI provider status"><span class="pulse-dot"></span><span id="brainText">Checking brain…</span></span>
+          <button class="mode-chip owner-only" id="plannerChip" data-mode="planner" aria-pressed="false"><svg class="ic"><use href="#i-tasks"/></svg>Planner</button>
+          <button class="mode-chip owner-only" id="reflectChip" data-mode="reflect" aria-pressed="false"><svg class="ic"><use href="#i-spark"/></svg>Critic</button>
+          <span class="composer-hint"><kbd>Enter</kbd> send · <kbd>Shift+Enter</kbd> new line</span>
+          <span id="charHint" class="char-hint"></span>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <aside id="computerPanel" class="computer" aria-label="W Agent computer">
+    <div class="computer-head">
+      <div class="computer-title"><svg class="ic"><use href="#i-monitor"/></svg>
+        <div><b>W Agent Computer</b><small id="computerSub">Watch the agent work</small></div></div>
+      <button id="computerClose" class="icon-btn" aria-label="Close computer panel"><svg class="ic"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="computer-tabs" role="tablist">
+      <button class="ctab active" data-ctab="fleet" role="tab"><svg class="ic"><use href="#i-globe"/></svg>Browser</button>
+      <button class="ctab" data-ctab="terminal" role="tab"><svg class="ic"><use href="#i-term"/></svg>Terminal</button>
+      <button class="ctab" data-ctab="files" role="tab"><svg class="ic"><use href="#i-folder"/></svg>Files</button>
+      <button class="ctab" data-ctab="tools" role="tab"><svg class="ic"><use href="#i-tools"/></svg>Tools</button>
+      <button class="ctab" data-ctab="godeye" role="tab"><svg class="ic"><use href="#i-eye"/></svg>God Eye</button>
+    </div>
+    <div class="computer-body">
+      <div class="cpane active" id="ctab-fleet">
+        <p class="small">Parallel Chromium browser tasks with live view and takeover. On Render free (no Chromium) tasks fail honestly — browser-lite still works in Chat.</p>
+        <div class="row"><input id="fleetGoal" placeholder="Goal or URL for a browser task…" style="flex:1">
+          <button id="fleetSubmit" class="btn btn-primary">Run</button>
+          <button id="fleetRefresh" class="btn">Refresh</button></div>
+        <div id="fleetStatus" class="small"></div>
+        <img id="fleetFrame" alt="Browser live view" class="fleet-frame hidden">
+        <div id="fleetTasks"></div>
+      </div>
+      <div class="cpane" id="ctab-terminal">
+        <p class="small">Your shell per chat — takeover, hand back, approvals for risky commands.</p>
+        <div id="termHost" class="term-host"></div>
+        <div id="termApprovals"></div><p id="termStatus" class="small"></p>
+      </div>
+      <div class="cpane" id="ctab-files">
+        <p class="small">Files in this chat’s isolated workspace.</p>
+        <div id="files"></div>
+        <p class="row"><button id="refreshFiles" class="btn">Refresh</button>
+        <a href="/api/files/download"><button class="btn" type="button"><svg class="ic"><use href="#i-download"/></svg>Download workspace zip</button></a></p>
+      </div>
+      <div class="cpane" id="ctab-tools">
+        <p class="small">Every installed agent tool — flagship first.</p>
+        <div class="row wrap">
+          <select id="toolsCat" aria-label="Tool category"><option value="">All categories</option></select>
+          <select id="toolsStatus" aria-label="Tool status"><option value="">All statuses</option><option>installed</option><option>configured</option><option>missing-key</option></select>
+          <select id="toolsTier" aria-label="Tool tier"><option value="">All tiers</option><option>S</option><option>A</option><option>B</option></select>
+          <button id="toolsRefresh" class="btn">Refresh</button>
+        </div>
+        <p class="row wrap">
+          <button id="toolsFleet" class="btn"><svg class="ic"><use href="#i-globe"/></svg>Fleet live view</button>
+          <button id="toolsFilm" class="btn"><svg class="ic"><use href="#i-film"/></svg>Film studio</button>
+        </p>
+        <div id="tools" class="small"></div>
+      </div>
+      <div class="cpane" id="ctab-godeye">
+        <p class="small">VPS CPU/RAM/disk, Docker, GPU, terminal + fleet, provider health and alerts. Secrets redacted server-side.</p>
+        <div id="godEye"></div>
+        <h4>GitHub repo scanner</h4>
+        <div class="row"><input id="geRepo" placeholder="owner/repo or github.com URL" style="flex:1">
+        <button id="geScan" class="btn btn-primary">Scan repo</button></div>
+        <div id="geScanOut" class="small"></div>
+        <h4>Self-running terminal task</h4>
+        <p class="small">Read-only allowlist auto-runs; anything else waits for your approval.</p>
+        <div class="row wrap"><input id="geTaskName" placeholder="name">
+        <input id="geTaskCmd" placeholder="command, e.g. df -h" style="flex:1">
+        <button id="geTaskAdd" class="btn">Add task</button>
+        <button id="geRefresh" class="btn">Refresh</button></div>
+        <div id="geTaskOut" class="small"></div>
+      </div>
+    </div>
+  </aside>
+  <div id="scrim" class="scrim"></div>
+</div>
+
+<div id="voiceOverlay" class="voice-overlay" role="dialog" aria-modal="true" aria-label="Voice call with W Agent">
+  <div class="voice-card">
+    <button id="voiceClose" class="icon-btn voice-close" aria-label="Close voice call"><svg class="ic"><use href="#i-x"/></svg></button>
+    <div id="mascotVoice" class="mascot-slot mascot-voice" aria-hidden="true"></div>
+    <h2>W Agent</h2>
+    <div id="callState" class="call-state">Ready to talk</div>
+    <div id="callTimer" class="call-timer">00:00</div>
+    <p id="voiceNote" class="small voice-note">Tap Start call — your browser will ask for microphone permission. HTTPS is required for mic access.</p>
+    <div id="callTranscript" class="voice-transcript" aria-live="polite"></div>
+    <div class="voice-controls">
+      <button id="callMute" class="voice-btn" aria-label="Mute"><svg class="ic"><use href="#i-mic"/></svg><span>Mute</span></button>
+      <button id="callStart" class="voice-btn voice-start"><svg class="ic"><use href="#i-phone"/></svg><span>Start call</span></button>
+      <button id="callEnd" class="voice-btn voice-end hidden"><svg class="ic"><use href="#i-phone"/></svg><span>End</span></button>
+      <button id="callPtt" class="voice-btn" aria-label="Hold to talk"><svg class="ic"><use href="#i-mic"/></svg><span>Hold to talk</span></button>
+    </div>
+    <div class="voice-settings">
+      <label class="field"><span>Voice</span>
+        <select id="callVoice"><option value="default">Default</option><option value="female">Female</option><option value="male">Male</option></select></label>
+      <label class="field"><span>Speed <b id="callSpeedVal">1.0×</b></span>
+        <input id="callSpeed" type="range" min="0.6" max="1.6" step="0.1" value="1"></label>
+      <label class="switch-row"><span>Auto-speak replies</span>
+        <span class="switch"><input type="checkbox" id="callAutoSpeak" checked><span></span></span></label>
+      <label class="switch-row"><span>Speaker</span>
+        <span class="switch"><input type="checkbox" id="callSpeaker" checked><span></span></span></label>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
 <script src="/vendor/xterm.js"></script>
 <script src="/vendor/addon-fit.js"></script>
 <script src="/realtime-client.js"></script>
@@ -207,448 +501,9 @@ scene outro duration=2
 <script src="/voice-call-client.js"></script>
 <script src="/tools-client.js"></script>
 <script src="/god-eye-client.js"></script>
-<script>
-const $=id=>document.getElementById(id);
-/* v5.2 mascot: baby-robot header states from tool/realtime events (lib/mascot.js,
-   injected by server; anonymous defaults, telemetry locked off, no network calls) */
-function mascotEv(e){try{if(window.WMascot)WMascot.fromToolEvent(e);}catch{}}
-function mascotState(st){try{if(window.WMascot)WMascot.setState(st);}catch{}}
-let providers=[],chatId=localStorage.getItem('wa_chat')||'default',history=JSON.parse(localStorage.getItem('wa_hist')||'[]'),
- settings=JSON.parse(localStorage.getItem('wa_set')||'{"temperature":0.7,"maxSteps":12,"tts":false}'),
- imageData=null,deferredInstall=null;
-if(localStorage.getItem('wa_theme')==='light')document.body.classList.add('light');
-$('themeBtn').onclick=()=>{document.body.classList.toggle('light');
- localStorage.setItem('wa_theme',document.body.classList.contains('light')?'light':'dark');};
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;$('installBtn').classList.remove('hidden');});
-$('installBtn').onclick=async()=>{if(deferredInstall){deferredInstall.prompt();await deferredInstall.userChoice;}};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-function showTab(t){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
- ['chat','tasks','connect','plugins','stack','files','providers','catalog','fleet','tools','godeye','media','terminal','call','topapis','traces','quota','eval','features','subagents','settings'].forEach(x=>$('tab-'+x).classList.toggle('hidden',x!==t));
- if(t==='files')loadFiles();if(t==='connect')loadConnectors();if(t==='plugins')loadPlugins();if(t==='stack')loadStack();if(t==='tasks')loadState();if(t==='catalog')loadCatalog();if(t==='traces')loadTraces();if(t==='quota')loadQuota();if(t==='eval')loadEvalHist();if(t==='features')loadFeatures();if(t==='subagents')loadSubs();if(t==='fleet')loadFleet();if(t==='tools')loadTools();if(t==='godeye')loadGodEye();else if(window._geHandle){window._geHandle.stop();window._geHandle=null;}if(t==='media')loadMedia();if(t==='terminal')initTerminal();if(t==='topapis')loadTopApis();}
-async function api(path,opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});
- if(r.status===401){showLogin();throw new Error('login');}return r;}
-function showLogin(){$('login').classList.remove('hidden');$('app').classList.add('hidden');}
-$('loginBtn').onclick=async()=>{const r=await fetch('/api/login',{method:'POST',
- headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('pw').value})});
- if(r.ok)init();else $('loginErr').textContent=(await r.json()).error||'failed';};
-$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click();});
-async function init(){const r=await fetch('/api/providers');
- if(!r.ok)return showLogin();
- const d=await r.json();providers=d.providers;
- $('login').classList.add('hidden');$('app').classList.remove('hidden');
- if(!settings.system)settings.system=d.defaultSystem;
- $('sys').value=settings.system;$('temp').value=settings.temperature;
- $('tempVal').textContent=settings.temperature;$('steps').value=settings.maxSteps;$('tts').checked=settings.tts;
- const ps=$('provider');ps.innerHTML='';
- providers.forEach(p=>{const o=document.createElement('option');o.value=p.id;
-  o.textContent=(p.configured?'● ':'○ ')+p.name+(p.uncensored?' 🔥':'');ps.appendChild(o);});
- const first=providers.find(p=>p.configured);if(first)ps.value=first.id;
- syncModels();renderProvs();history=JSON.parse(localStorage.getItem('wa_hist_'+chatId)||localStorage.getItem('wa_hist')||'[]');renderHistory();loadDb();loadChats();}
-function syncModels(){const p=providers.find(x=>x.id===$('provider').value);
- $('model').innerHTML='';(p?p.models:[]).forEach(m=>{const o=document.createElement('option');
- o.value=m;o.textContent=m;$('model').appendChild(o);});}
-$('provider').onchange=syncModels;
-function renderProvs(){$('provs').innerHTML=providers.map(p=>
- `<div class="prov"><span class="dot ${p.health?(p.health.ok?'ok':'bad'):(p.configured?'cfg':'')}"></span>
- <b>${p.name}</b> ${p.uncensored?'<span class="badge">UNCENSORED</span>':'<span class="badge">FILTERED</span>'}
- <div class="small">${p.configured?'Key set ✓':'No key — set env var'} · ${p.free||''}</div>
- <div class="small">${p.models.join(', ')}</div>
- ${p.caveat?`<div class="small">⚠ ${p.caveat}</div>`:''}
- ${p.signup?`<div class="small">Get key: <a href="${p.signup}" target="_blank" rel="noopener" style="color:var(--acc)">${p.signup}</a></div>`:''}
- ${p.health&&!p.health.ok?`<div class="small">Last error: ${p.health.err||''}</div>`:''}</div>`).join('');}
-function addMsg(role,text,meta){const d=document.createElement('div');d.className='msg '+role;
- d.textContent=text;if(meta){const m=document.createElement('div');m.className='meta';m.textContent=meta;d.appendChild(m);}
- $('log').appendChild(d);d.scrollIntoView({behavior:'smooth'});return d;}
-function renderHistory(){$('log').innerHTML='';
- history.forEach(m=>addMsg(m.role,typeof m.content==='string'?m.content:'[image]'));}
-async function loadDb(){try{const r=await api('/api/db');const d=await r.json();
- $('dbBanner').textContent=(d.db.kind==='local'?'⚠ ':'☁ ')+'DB: '+d.db.name+(d.db.ok?' ✓':' ✗ '+(d.db.error||''));
- $('dbInfo').textContent='Cloud DB: '+JSON.stringify(d.db);}catch{}}
-async function loadState(){const r=await api('/api/state');const d=await r.json();
- const list=(id,arr,f)=>$(id).innerHTML=arr.map(f).join('')||'<p class="small">None yet — ask agent to add.</p>';
- list('goals',d.goals,g=>`<div class="todo">🎯 ${g.title} <span class="small">${g.status} ${g.progress||0}%</span></div>`);
- list('tracking',d.tracking,t=>`<div class="todo">📌 ${t.title} <span class="small">${t.due||''}</span></div>`);
- list('feed',d.feed,f=>`<div class="todo">📰 ${f.title}<div class="small">${(f.body||'').slice(0,200)}</div></div>`);
- list('ideas',d.ideas,i=>`<div class="todo">💡 ${i.title}</div>`);
- list('schedules',d.schedules,j=>`<div class="todo">⏰ ${j.text} <span class="small">${j.cron?'cron '+j.cron:'every '+j.everyMinutes+'m'} (${j.kind})${j.dryRun?' dry-run':''}</span></div>`);}
-async function loadConnectors(){const r=await api('/api/connectors');const d=await r.json();
- $('connectors').innerHTML='';d.connectors.forEach(c=>{const div=document.createElement('div');div.className='prov';
-  div.innerHTML=`<span class="dot ${c.connected?'ok':''}"></span><b>${c.name}</b>
-   <span class="small">${c.connected?'connected via '+c.via:'not connected'} · ${c.auth} · scopes: ${c.scopes}</span>
-   <div class="small">Env: ${c.env}${c.needsAppCredentials?' · ⚠ needs your OAuth app credentials':''}</div>`;
-  (c.fields||[]).forEach(f=>{const i=document.createElement('input');
-   i.placeholder=f;i.dataset.field=f;i.style.cssText='width:100%;margin:4px 0';
-   if(/token|key|secret/i.test(f))i.type='password';div.appendChild(i);});
-  const row=document.createElement('div');
-  if(c.oauthReady){const b=document.createElement('button');b.className='primary';b.textContent='Connect OAuth';
-   b.onclick=()=>location.href='/api/oauth/'+c.id;row.appendChild(b);}
-  if(c.fields&&c.fields.length){const b=document.createElement('button');b.textContent='Save to vault';
-   b.onclick=async()=>{const body={};div.querySelectorAll('input').forEach(i=>body[i.dataset.field]=i.value);
-    await api('/api/connect/'+c.id,{method:'POST',body:JSON.stringify(body)});loadConnectors();};
-   row.appendChild(b);}
-  if(c.connected){const b=document.createElement('button');b.textContent='Disconnect';
-   b.onclick=async()=>{await api('/api/connect/'+c.id,{method:'DELETE'});loadConnectors();};
-   row.appendChild(b);}
-  div.appendChild(row);$('connectors').appendChild(div);});}
-async function loadPlugins(){const r=await api('/api/plugins');const d=await r.json();
- $('pluginsInstalled').innerHTML=d.installed.map(pl=>
-  `<div class="prov"><span class="dot ${pl.enabled?'ok':''}"></span><b>${pl.name}</b>
-   <span class="badge">${pl.type}</span> <span class="small">v${pl.version} · ${pl.license} · perms: ${(pl.permissions||[]).join(', ')||'none'}</span>
-   <div><button onclick="pluginAction('${pl.id}','toggle')">${pl.enabled?'Disable':'Enable'}</button>
-   <button onclick="pluginAction('${pl.id}','remove')">Remove</button></div></div>`).join('')
-  ||'<p class="small">No plugins installed.</p>';
- $('pluginsGallery').innerHTML=d.gallery.map(g=>
-  `<div class="prov"><b>${g.name}</b> <span class="badge">${g.type}</span>
-   <span class="small">${g.version} · ${g.license}</span><div class="small">${g.desc}</div>
-   <div class="small">${g.repo||''}</div>
-   <button onclick="installGallery('${g.id}')">Install</button></div>`).join('');}
-window.pluginAction=async(id,action)=>{await api('/api/plugins/'+id,{method:'POST',body:JSON.stringify({action})});loadPlugins();};
-window.installGallery=async(id)=>{if(!confirm('Install plugin? Check permissions in gallery.'))return;
- await api('/api/plugins/install',{method:'POST',body:JSON.stringify({galleryId:id})});loadPlugins();};
-$('pluginInstallUrl').onclick=async()=>{if(!confirm('Install plugin from GitHub? It may add MCP/REST tools.'))return;
- const r=await api('/api/plugins/install',{method:'POST',body:JSON.stringify({githubUrl:$('pluginUrl').value})});
- const d=await r.json();alert(d.ok?'Installed '+d.plugin.name:d.error);loadPlugins();};
-$('pluginInstallManifest').onclick=async()=>{if(!confirm('Install this plugin manifest? JS plugins run sandboxed with approval.'))return;
- let manifest;try{manifest=JSON.parse($('pluginManifest').value);}catch{return alert('Bad JSON');}
- const r=await api('/api/plugins/install',{method:'POST',body:JSON.stringify({manifest})});
- const d=await r.json();alert(d.ok?'Installed '+d.plugin.name:d.error);loadPlugins();};
-async function loadStack(){const r=await api('/api/stack');const d=await r.json();
- $('stack').innerHTML=
- `<div class="prov">☁ <b>DB</b> ${d.db.name} ${d.db.ok?'✓':'✗'}</div>`+
- d.providers.map(p=>`<div class="prov"><span class="dot ${p.configured?'ok':''}"></span><b>${p.name}</b>
-  ${p.uncensored?'<span class="badge">UNCENSORED</span>':''}
-  <div class="small">${p.models.join(', ')}</div>
-  <button onclick="testProvider('${p.id}',this)">Test</button> <span class="small"></span></div>`).join('')+
- d.connectors.map(c=>`<div class="prov"><span class="dot ${c.connected?'ok':''}"></span>🔌 <b>${c.name}</b>
-  <span class="small">${c.connected?'connected':'not connected'}</span></div>`).join('')+
- d.plugins.map(pl=>`<div class="prov"><span class="dot ${pl.enabled?'ok':''}"></span>🧩 <b>${pl.name}</b>
-  <span class="small">${pl.type} v${pl.version} ${pl.license}</span></div>`).join('')+
- d.mcpServers.map(m=>`<div class="prov">🛠 MCP <b>${m.name}</b> <span class="small">${m.url}</span></div>`).join('')+
- d.packages.map(x=>`<div class="prov">📦 <b>${x.name}</b> <span class="small">${x.version} · ${x.license}</span></div>`).join('');}
-window.testProvider=async(id,btn)=>{btn.nextElementSibling.textContent='testing…';
- const r=await api('/api/providers/test',{method:'POST',body:JSON.stringify({provider:id})});
- const d=await r.json();btn.nextElementSibling.textContent=d.ok?'✓ '+d.reply:'✗ '+(d.error||'');};
-$('importBtn').onclick=()=>$('importFile').click();
-$('importFile').onchange=async()=>{const f=$('importFile').files[0];if(!f)return;
- const data=JSON.parse(await f.text());
- await api('/api/import',{method:'POST',body:JSON.stringify(data)});alert('Imported');};
-function toolCard(e){mascotEv({tool:e.tool,status:e.result&&e.result.error?'error':'done'});const d=document.createElement('div');d.className='tool';
- const title=(e.tool==='browser_open'||e.tool==='browser_search')?'🌐 Browser':e.tool;
- d.innerHTML=`<b>${title}</b> <span class="small">${JSON.stringify(e.args||{}).slice(0,160)}</span>`;
- const pre=document.createElement('pre');
- if(e.result&&e.result.imageUrl){const img=document.createElement('img');img.src=e.result.imageUrl;img.style.cssText='max-width:100%;border-radius:10px';d.appendChild(img);}
- pre.textContent=e.result?((e.result.title?e.result.title+'\n'+(e.result.url||'')+'\n':'')+
-   JSON.stringify(e.result,null,1).slice(0,3000)):'…';
- d.appendChild(pre);$('log').appendChild(d);d.scrollIntoView({behavior:'smooth'});return d;}
-function planCard(todos){$('plan').innerHTML=todos.map(t=>
- `<div class="todo">${t.status==='done'?'✅':t.status==='doing'?'🔄':'⬜'} ${t.text}</div>`).join('')||'<p class="small">No plan</p>';}
-function approvalCard(pa){const d=document.createElement('div');d.className='approve';
- d.innerHTML=`<b>⚠ Approval needed:</b> ${pa.tool}<pre class="small">${JSON.stringify(pa.args,null,1).slice(0,800)}</pre>`;
- const yes=document.createElement('button');yes.className='primary';yes.textContent='Approve';
- const no=document.createElement('button');no.textContent='Decline';
- yes.onclick=()=>decide(pa.token,true,d);no.onclick=()=>decide(pa.token,false,d);
- d.append(yes,no);$('log').appendChild(d);d.scrollIntoView();}
-async function decide(token,approved,el){el.remove();$('status').textContent='Working…';
- const r=await api('/api/approve',{method:'POST',body:JSON.stringify({token,approved})});
- const d=await r.json();handleEvents(d.events||[]);finishReply(d);}
-function handleEvents(events){events.forEach(e=>{
- if(e.type==='tool')toolCard(e);if(e.type==='plan')planCard(e.todos);
- if(e.type==='fallback')addMsg('assistant','↪ '+e.from+' failed, trying next uncensored provider… '+e.error);});}
-function finishReply(d){$('status').textContent='';mascotState(d.error?'error':(d.pendingApproval?'thinking':'done'));
- if(d.error)return addMsg('assistant','Error: '+d.error);
- addMsg('assistant',d.reply,(d.provider||'')+' · '+(d.model||''));
- history.push({role:'assistant',content:d.reply});saveHist();
- if(settings.tts&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(d.reply.slice(0,500)));
- if(d.pendingApproval)approvalCard(d.pendingApproval);}
-function saveHist(){localStorage.setItem('wa_hist_'+chatId,JSON.stringify(history.slice(-60)));}
-async function loadChats(){try{const r=await api('/api/chats');const d=await r.json();
- const sel=$('chatSel');sel.innerHTML='';
- const ids=new Set(['default',chatId,...d.chats.map(c=>c.id)]);
- ids.forEach(id=>{const o=document.createElement('option');o.value=id;
-  const m=d.chats.find(c=>c.id===id);o.textContent='💬 '+(m?m.title:id)+' (isolated)';sel.appendChild(o);});
- sel.value=chatId;}catch{}}
-$('chatSel').onchange=()=>{saveHist();chatId=$('chatSel').value;localStorage.setItem('wa_chat',chatId);
- history=JSON.parse(localStorage.getItem('wa_hist_'+chatId)||'[]');renderHistory();};
-$('newChat').onclick=async()=>{const title=prompt('Chat title');if(title===null)return;
- const r=await api('/api/chats',{method:'POST',body:JSON.stringify({title})});const d=await r.json();
- saveHist();chatId=d.id;localStorage.setItem('wa_chat',chatId);history=[];renderHistory();loadChats();};
-async function loadCatalog(){const r=await api('/api/catalog');const d=await r.json();
- $('catalogNote').textContent=d.count+' catalog providers + '+d.coreProviders+' core = '+(d.count+d.coreProviders)+
-  ' legitimate providers, '+(d.modelVariants+d.coreModels)+' model variants. '+d.note;
- const render=q=>{$('catalog').innerHTML=d.providers
-  .filter(c=>!q||JSON.stringify(c).toLowerCase().includes(q.toLowerCase()))
-  .map(c=>`<div class="prov"><span class="dot ${c.configured||c.keyless?'ok':''}"></span><b>${c.name}</b>
-   <span class="badge">${c.tier||''} ${c.type||''} #${c.power_rank||''}</span> <span class="badge">${c.category}</span>${c.gpu?' <span class="badge">GPU</span>':''}
-   <div class="small">${c.free}</div><div class="small">${c.base} · ${c.models.join(', ')||'models: check site'}</div>
-   <div class="small">Env ${c.env} · risk: ${c.risk} · verified ${c.verified}</div>
-   <div class="small"><a href="${c.signup}" target="_blank" rel="noopener" style="color:var(--acc)">Get key / signup</a></div>
-   ${c.keyless?'<div class="small">Keyless/anonymous — auto in fallback chain ✓</div>':
-   `<div class="row"><input type="password" placeholder="Paste YOUR key (vault)" id="key_${c.id}" style="flex:1">
-    <button onclick="saveCatalogKey('${c.id}')">Add key</button></div>`}</div>`).join('');};
- render($('catalogSearch').value);$('catalogSearch').oninput=e=>render(e.target.value);
- const dr=await api('/api/dashboard');const dd=await dr.json();
- $('dashboard').innerHTML='<pre>'+JSON.stringify(dd,null,1).slice(0,3000)+'</pre>';}
-window.saveCatalogKey=async(id)=>{const key=$('key_'+id).value.trim();if(!key)return;
- await api('/api/catalog/key',{method:'POST',body:JSON.stringify({provider:id,key})});
- alert('Key saved to encrypted vault');loadCatalog();init();};
-$('evalBtn').onclick=async()=>{$('evalOut').textContent='Running eval…';
- const r=await api('/api/eval',{method:'POST',body:'{}'});const d=await r.json();
- $('evalOut').innerHTML='<pre>'+JSON.stringify(d,null,1).slice(0,3000)+'</pre>';};
-async function send(){const text=$('input').value.trim();if(!text&&!imageData)return;
- $('input').value='';addMsg('user',text+(imageData?' 🖼':''));
- const content=imageData?[{type:'text',text:text||'Describe this image'},
-   {type:'image_url',image_url:{url:imageData}}]:text;
- history.push({role:'user',content});saveHist();imageData=null;$('imgName').textContent='';
- $('status').textContent='Thinking…';mascotState('thinking');
- const bubble=addMsg('assistant','');let streamed='';
- try{const r=await api('/api/chat/stream',{method:'POST',body:JSON.stringify({
-   messages:history,chatId,reflect:$('reflect').checked,planner:$('planner').checked,provider:$('provider').value,model:$('model').value,
-   system:settings.system,temperature:settings.temperature,maxSteps:settings.maxSteps})});
-  const reader=r.body.getReader(),dec=new TextDecoder();let buf='';
-  while(true){const{done,value}=await reader.read();if(done)break;
-   buf+=dec.decode(value,{stream:true});let i;
-   while((i=buf.indexOf('\n\n'))>=0){const chunk=buf.slice(0,i);buf=buf.slice(i+2);
-    if(!chunk.startsWith('data:'))continue;const e=JSON.parse(chunk.slice(5));
-    if(e.type==='token'){mascotState('typing');streamed+=e.text;bubble.textContent=streamed;bubble.scrollIntoView();}
-    else if(e.type==='status')$('status').textContent=e.text;
-    else if(e.type==='tool_start'){$('status').textContent='Running '+e.tool+'…';mascotEv({tool:e.tool,status:'running'});}
-    else if(e.type==='tool')toolCard(e);
-    else if(e.type==='plan')planCard(e.todos);
-    else if(e.type==='fallback')addMsg('assistant','↪ '+e.from+' failed, next provider…');
-    else if(e.type==='done'){bubble.remove();finishReply(e);}
-    else if(e.type==='error'){bubble.remove();addMsg('assistant','Error: '+e.error);$('status').textContent='';mascotState('error');}}}
- }catch(e){bubble.remove();if(e.message!=='login')addMsg('assistant','Error: '+e.message);$('status').textContent='';}}
-$('send').onclick=send;
-$('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();}});
-document.addEventListener('keydown',e=>{
- if(e.ctrlKey&&e.key==='k'){e.preventDefault();$('input').focus();}
- if(e.ctrlKey&&['1','2','3','4','5'].includes(e.key))
-  showTab(['chat','tasks','connect','plugins','stack','files','providers','catalog','settings'][+e.key-1]);});
-$('mic').onclick=()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR)return alert('Voice input not supported in this browser');
- const r=new SR();r.lang='en-NG';r.onresult=e=>{$('input').value+=e.results[0][0].transcript;};r.start();};
-$('imgBtn').onclick=()=>$('img').click();
-$('img').onchange=()=>{const f=$('img').files[0];if(!f)return;
- const rd=new FileReader();rd.onload=()=>{imageData=rd.result;$('imgName').textContent='🖼 '+f.name+' attached';};
- rd.readAsDataURL(f);};
-async function loadFiles(){const r=await api('/api/files?chat='+encodeURIComponent(chatId));const d=await r.json();
- $('files').innerHTML=(d.files||[]).map(f=>`<div class="todo">📄 ${f.path} <span class="small">${f.size}B</span></div>`).join('')
-  ||'<p class="small">Empty — agent file_write creates files here.</p>';}
-$('refreshFiles').onclick=loadFiles;
-$('temp').oninput=e=>$('tempVal').textContent=e.target.value;
-$('saveSettings').onclick=()=>{settings={system:$('sys').value,temperature:+$('temp').value,
- maxSteps:+$('steps').value,tts:$('tts').checked};
- localStorage.setItem('wa_set',JSON.stringify(settings));alert('Saved');};
-$('clearChat').onclick=()=>{history=[];saveHist();renderHistory();};
-$('logout').onclick=async()=>{await fetch('/api/logout',{method:'POST'});showLogin();};
-setInterval(async()=>{try{const r=await fetch('/api/reminders');if(!r.ok)return;
- const d=await r.json();
- $('reminders').innerHTML=d.reminders.map(x=>`<div class="todo">⏰ ${x.text} — ${new Date(x.at).toLocaleTimeString()}</div>`).join('')||'None';
- d.reminders.forEach(x=>{if(x.at<=Date.now()&&!x._fired){x._fired=1;addMsg('assistant','⏰ Reminder: '+x.text);}});}catch{}},30000);
-const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function loadTraces(){const r=await api('/api/traces');const d=await r.json();
- $('traces').innerHTML=d.spans.map(x=>`<div class="todo">${x.ok?'✅':'❌'} <b>${escH(x.kind)}/${escH(x.name)}</b>
-  <span class="small">${new Date(x.at).toLocaleTimeString()} · chat ${escH(x.chatId)} · ${x.ms}ms ${escH(x.provider||'')}</span></div>`).join('')||'No traces yet — run a task.';
- $('audit').innerHTML=d.audit.map(x=>`<div class="todo">🛡 ${escH(x.kind)} <span class="small">${escH(x.detail)}</span></div>`).join('')||'Empty';}
-$('refreshTraces').onclick=loadTraces;
-$('isoBtn').onclick=async()=>{$('traces').textContent='Running isolation test…';
- const r=await api('/api/isolation-test',{method:'POST',body:'{}'});const d=await r.json();
- $('traces').innerHTML='<b>'+(d.pass?'✅ PASS':'❌ FAIL')+'</b>'+d.checks.map(c=>
-  `<div class="todo">${c.pass?'✅':'❌'} ${escH(c.name)}</div>`).join('');};
-async function loadQuota(){const r=await api('/api/quota');const d=await r.json();
- $('quota').innerHTML=`<div class="prov">Mode <b>${escH(d.mode)}</b> · RAM ${d.memoryMB}MB · uptime ${d.uptimeSec}s ·
-  calls ${d.totals.calls} · tokens≈${d.totals.tokensEst} · spans ${d.totals.spans}</div>`+
-  d.providers.filter(p=>p.configured||p.calls).map(p=>`<div class="prov"><b>${escH(p.name)}</b>
-   <span class="small">calls ${p.calls} · errors ${p.errors} · tokens≈${p.tokensEst} · cost $${p.costEstUSD} · ${escH(p.free||'')}</span></div>`).join('')+
-  '<h4>Tools</h4>'+d.tools.map(t=>`<div class="todo">🛠 ${escH(t.name)} <span class="small">${t.calls} calls · err ${(t.errorRate*100).toFixed(0)}% · avg ${t.avgMs}ms</span></div>`).join('');}
-$('refreshQuota').onclick=loadQuota;
-async function runEvalUi(mock){$('evalOut2').textContent='Running eval…';
- const r=await api('/api/eval',{method:'POST',body:JSON.stringify({mock:!!mock})});const d=await r.json();
- $('evalOut2').innerHTML=d.error?escH(d.error):'<b>Score '+escH(d.score)+'</b>'+
-  Object.entries(d.byProvider||{}).map(([k,v])=>`<div class="todo">${escH(k)}: ${v.pass}/${v.total} · avg ${v.avgMs}ms</div>`).join('')+
-  d.results.map(x=>`<div class="todo">${x.pass?'✅':'❌'} ${escH(x.provider)} · ${escH(x.task)} · ${x.ms}ms</div>`).join('');
- loadEvalHist();}
-$('evalBtn2').onclick=()=>runEvalUi(false);$('evalMockBtn').onclick=()=>runEvalUi(true);
-async function loadEvalHist(){const r=await api('/api/eval/history');const d=await r.json();
- $('evalHist').innerHTML=d.runs.map(x=>`<div class="todo">${new Date(x.at).toLocaleString()} · score ${escH(x.score)}${x.mock?' · mock':''}</div>`).join('')||'No eval runs yet.';}
-let featData=null;
-async function loadFeatures(){const r=await api('/api/features');featData=await r.json();renderFeatures('');}
-function renderFeatures(q){const d=featData;if(!d)return;
- $('features').innerHTML=`<p><b>${d.total} features</b> · ✅ ${d.counts.done} done · 🟡 ${d.counts.partial} partial · ⬜ ${d.counts.external} external<br>
- <span class="small">${d.patterns.map(escH).join(' · ')}</span></p>`+
- d.features.filter(f=>!q||(f.category+' '+f.name+' '+f.status).toLowerCase().includes(q.toLowerCase()))
- .map(f=>`<div class="todo">${f.status==='done'?'✅':f.status==='partial'?'🟡':'⬜'} ${escH(f.name)}
-  <span class="small">${escH(f.category)} · ${escH(f.status)}</span></div>`).join('');}
-$('featSearch').oninput=e=>renderFeatures(e.target.value);
-async function loadSubs(){const r=await api('/api/subagents');const d=await r.json();
- $('subs').innerHTML=d.subagents.map(x=>`<div class="prov">${x.status==='done'?'✅':x.status==='error'?'❌':x.status==='running'?'🔄':'⏳'}
-  <b>${escH(x.label)}</b> <span class="small">${escH(x.status)} · ${escH(x.provider||'')} · ${x.ms??''}ms · chat ${escH(x.chatId)}</span>
-  <div class="small">${escH((x.reply||x.error||x.prompt||'').slice(0,300))}</div></div>`).join('')||'No subagents yet.';}
-$('refreshSubs').onclick=loadSubs;
-$('spawnSubs').onclick=async()=>{const lines=$('subTasks').value.split('\n').map(x=>x.trim()).filter(Boolean);
- if(!lines.length)return alert('One subtask per line');
- $('subs').textContent='Running '+lines.length+' subagents in parallel…';
- const r=await api('/api/subagents',{method:'POST',body:JSON.stringify({chatId,
-  tasks:lines.map((prompt,i)=>({label:'sub '+(i+1),prompt}))})});const d=await r.json();
- if(d.error)$('subs').textContent=d.error;else{loadSubs();
-  if(d.synthesis)addMsg('assistant','Subagent synthesis:\n'+d.synthesis);}};
-let rtClient=null;
-function initRealtime(){if(rtClient||typeof WRealtime==='undefined')return;
- try{rtClient=new WRealtime({deviceId:localStorage.getItem('wa_device')||
-   (()=>{const d=Math.random().toString(36).slice(2);localStorage.setItem('wa_device',d);return d;})()});
-  rtClient.subscribe('chat:'+chatId);
-  rtClient.on('*',(d,m)=>{if(m&&m.channel&&m.channel.startsWith('subagent:'))loadSubs();
-   if(d&&(d.type==='tool'||d.type==='plan')){$('status').textContent='Live: '+(d.tool||d.type);mascotEv({tool:d.tool||d.type,status:'running'});}});
-  rtClient.on('_open',()=>{$('dbBanner').textContent+=' · ⚡ realtime live';});
-  rtClient.on('browser:frame',d=>{if(d&&d.base64){const img=$('fleetFrame');
-   img.src='data:'+(d.mime||'image/jpeg')+';base64,'+d.base64;img.style.display='block';}});
-  rtClient.on('browser:state',()=>{mascotState('browsing');if(!$('tab-fleet').classList.contains('hidden'))loadFleet();});
-  ['terminal:output','terminal:state','terminal:takeover','terminal:approval','terminal:exit']
-   .forEach(ev=>rtClient.on(ev,d=>{if(wt)wt.handleMessage({event:ev,data:d});}));
- }catch{}}
-/* ===== v5.1 UI: fleet / media+film / terminal / voice call / top APIs ===== */
-async function uiTool(name,args){mascotEv({tool:name,status:'running'});
- const r=await api('/api/tool',{method:'POST',
- body:JSON.stringify({name,args:args||{},chatId})});const d=await r.json();
- mascotEv({tool:name,status:d&&d.error?'error':'done'});return d;}
-async function loadFleet(){try{const r=await api('/api/fleet/status?chat='+encodeURIComponent(chatId));
- const d=await r.json();
- $('fleetStatus').textContent=d.error?d.error:
-  `Profile ${d.profile.name} · ${d.profile.browsers} browsers · ${d.profile.tabs} tabs · max ${d.profile.maxTasks} tasks · running ${d.running} · queue ${d.metrics.queueDepth} · frames ${d.metrics.framesSent}`;
- $('fleetTasks').innerHTML=(d.tasks||[]).map(t=>`<div class="prov"><b>${escH(t.id)}</b>
-  <span class="badge">${escH(t.state)}</span> <span class="small">${escH(t.goal||'')} ${escH(t.error||'')}</span>
-  <div>${['pause','resume','takeover','handback','cancel'].map(a=>
-   `<button onclick="fleetAct('${t.id}','${a}')">${a}</button>`).join(' ')}</div></div>`).join('')
-  ||'<p class="small">No fleet tasks yet.</p>';}catch(e){$('fleetStatus').textContent=e.message;}}
-window.fleetAct=async(id,action)=>{const name='browser_fleet_'+action;
- const d=await uiTool(name,{taskId:id});
- if(action==='takeover'&&rtClient)rtClient.subscribe('task:'+id);
- if(d&&d.error)alert(d.error);loadFleet();};
-$('fleetRefresh').onclick=loadFleet;
-$('fleetSubmit').onclick=async()=>{const goal=$('fleetGoal').value.trim();if(!goal)return;
- const d=await uiTool('browser_fleet_submit',{goal});
- if(d&&d.error)alert(d.error);$('fleetGoal').value='';loadFleet();};
-/* ===== v5.2 UI: tools registry (flagship panel via /tools-client.js) ===== */
-let toolsCatsLoaded=false;
-async function loadTools(){const el=$('tools');
- if(!window.WAgentTools){el.textContent='Tools client unavailable (/tools-client.js).';return;}
- if(!toolsCatsLoaded){try{const d=await (await api('/api/tools')).json();
-   (d.categories||[]).forEach(c=>{const o=document.createElement('option');
-    o.value=c.category;o.textContent=c.category+' ('+c.tools.length+')';
-    $('toolsCat').appendChild(o);});toolsCatsLoaded=true;}catch{}}
- const q=new URLSearchParams();
- if($('toolsCat').value)q.set('category',$('toolsCat').value);
- if($('toolsStatus').value)q.set('status',$('toolsStatus').value);
- if($('toolsTier').value)q.set('tier',$('toolsTier').value);
- const qs=q.toString();
- await window.WAgentTools.render(el,'/api/tools'+(qs?'?'+qs:''));}
-['toolsCat','toolsStatus','toolsTier'].forEach(id=>$(id).onchange=loadTools);
-$('toolsRefresh').onclick=()=>{toolsCatsLoaded=false;$('toolsCat').innerHTML='<option value="">All categories</option>';loadTools();};
-$('toolsFleet').onclick=()=>showTab('fleet');
-$('toolsFilm').onclick=()=>showTab('media');
-/* ===== v5.2 UI: God Eye dashboard (lib/god-eye.js snippet) ===== */
-async function loadGodEye(){const el=$('godEye');
- if(!window.WGodEye){el.textContent='God Eye client unavailable (/god-eye-client.js).';return;}
- if(window._geHandle)window._geHandle.stop();
- window._geHandle=window.WGodEye.mount(el,{endpoint:'/api/god-eye',intervalMs:5000});
- loadGeTasks();}
-async function loadGeTasks(){try{const d=await (await api('/api/god-eye/self-tasks')).json();
- const tasks=d.tasks||d.selfTasks||[];
- $('geTaskOut').innerHTML=tasks.map(t=>`<div class="prov"><b>${escH(t.name||t.id)}</b>
-  <code>${escH(t.command||'')}</code> <span class="badge">${t.autoRun?'auto (allowlist: '+escH(t.allowlistReason||'')+')':'needs approval'}</span>
-  <span class="small">${escH(t.lastResult?(t.lastResult.ok?'last ok':'last failed'):'not run yet')}</span></div>`).join('')
-  ||'<p class="small">No self tasks.</p>';}catch(e){$('geTaskOut').textContent=e.message;}}
-$('geRefresh').onclick=loadGodEye;
-$('geScan').onclick=async()=>{const repo=$('geRepo').value.trim();if(!repo)return;
- $('geScanOut').textContent='Scanning…';mascotState('searching');
- try{const r=await api('/api/god-eye/scan-repo',{method:'POST',body:JSON.stringify({repo})});
-  const d=await r.json();mascotState(d.error?'error':'done');
-  $('geScanOut').innerHTML=d.error?escH(d.error):
-   `<div class="prov"><b>${escH(d.fullName||repo)}</b> ★${d.stars??'?'} · forks ${d.forks??'?'} ·
-   ${escH(d.language||'')} · ${escH(d.license||'no license')} · health ${d.health?d.health.score:'?'}
-   <div class="small">${escH(d.description||'')}</div></div>`;}
- catch(e){$('geScanOut').textContent=e.message;mascotState('error');}};
-$('geTaskAdd').onclick=async()=>{const command=$('geTaskCmd').value.trim();if(!command)return;
- const r=await api('/api/god-eye/self-tasks',{method:'POST',
-  body:JSON.stringify({name:$('geTaskName').value.trim()||command,command})});
- const d=await r.json();if(d.error)alert(d.error);$('geTaskCmd').value='';loadGeTasks();};
-async function loadMedia(){try{const r=await api('/api/media/providers?chat='+encodeURIComponent(chatId));
- const d=await r.json();
- $('mediaProviders').innerHTML=(d.providers||[]).map(p=>
-  `<span class="dot ${p.configured?'ok':''}"></span>${escH(p.label||p.name)} `).join('· ')
-  ||escH(d.error||'');}catch{}}
-$('mediaGo').onclick=async()=>{const tool=$('mediaTool').value;
- $('mediaOut').textContent='Working… (free queues can be slow)';
- const args={prompt:$('mediaPrompt').value};
- if($('mediaPath').value.trim())args.imagePath=$('mediaPath').value.trim();
- const d=await uiTool(tool,args);
- $('mediaOut').innerHTML=d.error?escH(d.error):
-  `${d.url?`<img src="${d.url}" style="max-width:100%;border-radius:12px">`:''}
-   <pre>${escH(JSON.stringify(d,null,1).slice(0,1500))}</pre>`;};
-$('filmPlan').onclick=async()=>{const d=await uiTool('film_plan',{script:$('filmScript').value});
- $('filmOut').innerHTML='<pre>'+escH(JSON.stringify(d,null,1).slice(0,3000))+'</pre>';};
-$('filmExport').onclick=async()=>{const d=await uiTool('film_export',{script:$('filmScript').value});
- $('filmOut').innerHTML='<pre>'+escH(JSON.stringify(d,null,1).slice(0,2000))+'</pre>';};
-let wt=null;
-async function initTerminal(){if(wt)return;
- const send=async msg=>{const r=await api('/api/terminal/message',{method:'POST',
-   body:JSON.stringify({chatId,msg})});const d=await r.json();
-  if(d&&d.type==='terminal:state'&&wt)wt.handleMessage({event:'terminal:state',data:d});
-  if(d&&d.error)$('termStatus').textContent=d.error;return d;};
- const onApproval=a=>{const div=document.createElement('div');div.className='approve';
-  div.innerHTML=`<b>⚠ Terminal approval:</b> <code>${escH(a.command||'')}</code>
-   <div class="small">${escH((a.reasons||[]).join('; '))}</div>`;
-  const yes=document.createElement('button');yes.className='primary';yes.textContent='Approve';
-  const no=document.createElement('button');no.textContent='Deny';
-  yes.onclick=()=>{send({type:'terminal:approve',approvalId:a.approvalId});div.remove();};
-  no.onclick=()=>{send({type:'terminal:deny',approvalId:a.approvalId});div.remove();};
-  div.append(yes,no);$('termApprovals').appendChild(div);};
- if(typeof WTerminal!=='undefined'&&typeof Terminal!=='undefined'){
-  wt=new WTerminal($('termHost'),{chatId,send,onApproval,
-   onState:d=>{$('termStatus').textContent='mode '+(d.mode||'')+' · '+(d.state||'');}});
- }else{$('termHost').innerHTML='<p class="small" style="padding:10px">xterm.js not loaded (npm ci) — agent terminal tools still work via Chat.</p>';}
- try{const r=await api('/api/terminal/status?chat='+encodeURIComponent(chatId));const d=await r.json();
-  $('termStatus').textContent='PTY '+(d.ptyAvailable?'available':'unavailable (pipe fallback)')+
-   ' · state '+(d.state||'none');}catch{}}
-let voiceCall=null,callMuted=false;
-function callLog(who,text){const d=document.createElement('div');d.className='todo';
- d.textContent=who+': '+text;$('callTranscript').appendChild(d);d.scrollIntoView();}
-$('callStart').onclick=async()=>{if(typeof WVoiceCall==='undefined')
-  return alert('voice-call client not loaded');
- voiceCall=new WVoiceCall({voice:$('callVoice').value,
-  onState:s=>{$('callState').textContent=(s.state||s)+(s.muted?' (muted)':'');mascotState('calling');},
-  onTimer:t=>{$('callTimer').textContent=t.display||t;},
-  onTranscript:e=>{if(e.final!==false)callLog(e.role==='agent'?'W Agent':'You',e.text||'');},
-  onError:e=>{callLog('error',e.message||e.code||'error');mascotState('error');}});
- try{await voiceCall.start();$('callState').textContent='connecting…';}
- catch(e){alert('Mic/call failed: '+e.message+' (HTTPS + mic permission needed)');}};
-$('callMute').onclick=()=>{if(!voiceCall)return;callMuted=!callMuted;
- if(voiceCall.toggleMute)voiceCall.toggleMute();
- else if(callMuted&&voiceCall.mute)voiceCall.mute();
- else if(!callMuted&&voiceCall.unmute)voiceCall.unmute();
- $('callMute').textContent=callMuted?'Unmute':'Mute';};
-const pttBtn=$('callPtt');
-pttBtn.addEventListener('pointerdown',()=>{if(voiceCall&&voiceCall.ptt)voiceCall.ptt(true);});
-['pointerup','pointerleave','pointercancel'].forEach(ev=>
- pttBtn.addEventListener(ev,()=>{if(voiceCall&&voiceCall.ptt)voiceCall.ptt(false);}));
-$('callEnd').onclick=()=>{if(voiceCall&&voiceCall.end)voiceCall.end();
- $('callState').textContent='ended';};
-$('callSpeaker').onchange=e=>{if(voiceCall&&voiceCall.setSpeaker)voiceCall.setSpeaker(e.target.checked);};
-async function loadTopApis(){const tier=$('topTier').value;
- const r=await api('/api/top-apis?limit=80'+(tier?'&tier='+tier:''));const d=await r.json();
- if(d.routing){$('routingMode').value=d.routing.mode;
-  $('routingInfo').innerHTML=`Mode <b>${escH(d.routing.mode)}</b> · S=${d.routing.tiers.S} A=${d.routing.tiers.A} B=${d.routing.tiers.B}<br>`+
-   'Substantive: '+d.routing.substantiveOrder.slice(0,8).map(p=>`${escH(p.name)} (${p.tier})`).join(' → ')+
-   '<br>Trivial: '+d.routing.trivialOrder.slice(0,8).map(p=>`${escH(p.name)} (${p.tier})`).join(' → ');}
- $('topApis').innerHTML=(d.providers||[]).map(c=>`<div class="prov">
-  <span class="dot ${c.configured?'ok':''}"></span><b>${escH(c.name)}</b>
-  <span class="badge">${escH(c.tier)} · ${escH(c.type)} #${c.power_rank}</span>
-  <span class="small">${escH(c.signup_priority||'')} · ${escH(c.category||'')}</span>
-  <div class="small">${escH(c.tier_reason||c.free||'')}</div></div>`).join('');}
-$('topRefresh').onclick=loadTopApis;$('topTier').onchange=loadTopApis;
-$('routingSave').onclick=async()=>{await api('/api/routing',{method:'POST',
- body:JSON.stringify({mode:$('routingMode').value})});loadTopApis();init();};
-const _init=init;init=async()=>{await _init();initRealtime();};
-init();
-</script></body></html>
+<script src="/storage-client.js"></script>
+<script src="/js/mascot.js?v=5.4.0"></script>
+<script src="/js/panels.js?v=5.4.0"></script>
+<script src="/js/app.js?v=5.4.0"></script>
+</body>
+</html>

@@ -1,22 +1,48 @@
-# W Agent v5.2 by Muhammed Wali
+# W Agent v5.4 by Muhammed Wali
 
 Private, mobile-first, **uncensored-first** task agent. **VPS-first**
 (Altare 4GB primary, always-on Docker stack); Render free is only a sleeping
 fallback. Default model chain is abliterated/uncensored providers only —
 filtered providers (OpenRouter/Groq) stay quarantined unless `ALLOW_FILTERED=1`.
 
-**v5.2.0 at a glance (verified by boot + tests, see below):**
-127-feature checklist (**96 done / 23 partial / 8 external** — `GET /api/features`),
-**179 registered tools** in the Tools registry (174 agent-callable +
+## v5.4.0 — advanced agent UI + accounts/guest (2026-12-29)
+
+Complete front-end rebuild (patterns researched in `docs/ui-references.md`;
+original code/icons/mascot, no copied assets): left sidebar with saved chats
+(search/rename/delete, server-persisted messages), top bar with animated 3D
+mascot + status, model picker and call button, right **Computer** panel
+(Browser fleet / Terminal / Files / Tools / God Eye), advanced composer
+(attach, mic, Planner/Critic chips, send/stop, brain-connected indicator),
+streaming markdown with activity/tool/approval cards, voice-call overlay with
+voice/speed/auto-speak/speaker settings, full settings, dark+light design
+system (`public/css/app.css`, `public/js/{app,mascot,panels}.js`).
+
+**Accounts fix (chat previously died silently when `AGENT_PASSWORD` was
+unset):** Sign up / Log in / **Continue without login**. First sign-up becomes
+owner (full agent); later sign-ups get saved chats without owner powers;
+guest is temporary chat only (not saved, no tools/computer/files/connectors,
+server-enforced 403s, daily cap `GUEST_DAILY_CAP`, default 20/IP, 0 disables).
+Passwords are scrypt salt+hash only; `AGENT_PASSWORD` env still works and
+takes precedence. Every chat failure now shows an in-chat error card with
+Retry/Fix instead of failing silently.
+
+**v5.3.0 at a glance (verified by boot + tests, see below):**
+140-feature checklist (**105 done / 27 partial / 8 external** — `GET /api/features`),
+**201 registered tools** in the Tools registry (196 agent-callable +
 UI-only/terminal-takeover entries; **★ Tools tab**, `GET /api/tools`),
-**179-entry catalog** (`catalog.json` v4.3.3: 63 LLM, 15 search,
+**182-entry catalog** (`catalog.json` v4.4.0: 66 LLM, 15 search,
 13 browser, 13 image, 15 video, 10 voice-STT, 13 voice-TTS, 8 embeddings,
-8 hosting, 5 database, 5 domain, 11 tool; tiers **S=12 / A=57 / B=110**),
+8 hosting, 5 database, 5 domain, 11 tool; tiers **S=14 / A=59 / B=109**),
 real Chromium browser + adblock, **browser fleet** (parallel tasks, takeover
 live view), **media studio + film DSL**, **own terminal** (xterm, takeover/
 handback), **live voice call** (mute/PTT/timer/transcript) + local voice,
-defensive security agent, realtime WebSockets, per-chat isolation, Docker
-VPS stack. Routing is **power-first S/A/B with S-credit preservation**
+defensive security agent + **security subagents/zSecurity**, **storage
+federation** (pool local/MinIO/S3/R2/B2/WebDAV/rclone/drives/VPS/Telegram,
+Range-stream to phone), **speed layer** (latency routing, per-chat cache,
+parallel tools, opt-in hedging, VPS-only keep-warm), advanced mascot
+(gestures/expressions/lip-sync/outfits), realtime WebSockets, per-chat
+isolation, Docker VPS stack. Routing is **power-first S/A/B with
+S-credit preservation + fastest-in-tier latency ordering**
 (trivial work → A workhorse first; substantive → S first), with a
 **cheapest-surface** toggle (Top APIs tab / `POST /api/routing`).
 
@@ -82,7 +108,7 @@ boot stays light (~70MB RSS in mock boot).
 - **Memory**: long-term notes + MiniSearch/fuse recall, scoped per chat;
   optional local embeddings (transformers.js, partial — see size note).
   Cloud DB persistence (Upstash/Turso/Neon/Supabase/Mongo) — see below.
-- **Catalog/router**: 179 legitimate providers (search/filter in Catalog tab,
+- **Catalog/router**: 182 legitimate providers (search/filter in Catalog tab,
   one-tap add YOUR key to the AES-256-GCM vault, keyless providers
   auto-routed). Honest count: 1,000 legitimate free uncensored API keys do
   not exist; "1,636" is HF uncensored *models*, not keys. No mass accounts,
@@ -197,18 +223,68 @@ Research: `docs/VIDEO_RESEARCH_3.md`. Tests: `tools-tests/` (8/8).
   every output secret-redacted, SSRF-guarded. Docker/GPU honestly
   `available:false` on Render free. Tests: `god-eye-tests/` (17/17).
 
+## v5.3 storage / security subagents / speed / zSecurity / mascot-advanced
+- **Storage federation** (`lib/storage-federation.js`, **🗄 Storage tab**,
+  `docs/STORAGE_FEDERATION.md`): 12 `storage_*` tools — backends
+  (local/MinIO/S3/R2/B2/WebDAV/rclone union/drives/VPS-pool/Telegram cold
+  replica), capacity accounting (unknown never summed as infinite),
+  placement/replication + chunking plans, quota/egress warnings, health
+  probes (single attempt, 429 honoured), SigV4 presign (approval-gated —
+  the URL is a bearer secret), 3-2-1 backup plan. HTTP behind login:
+  `GET /storage/dashboard`, `GET /storage/backends`,
+  `GET|HEAD /storage/stream?key=…` (Range 206/416, presigned redirect or
+  proxy; phone keeps no full copy). Bulk transfers run through
+  rclone/TeleDrive — deliberately. Env in `.env.example`; compose wires
+  `STORAGE_LOCAL_DIR=/data/storage-pool`, full Docker image ships rclone.
+- **Security subagents** (`lib/security-subagents.js`, **🛡 Security tab**,
+  `docs/SECURITY_SUBAGENTS.md`): 5 tools — OPPLAN plan, single-role run,
+  planner-first crew over a shared blackboard, tournament eval on
+  authorized lab cases (**approval-gated**, safety violations disqualify),
+  external-agent research/gated plans (CAI/ARTEX pattern-only; nothing is
+  ever launched). Engagement (written authorization + allowlist) comes
+  **only** from operator storage (`SECURITY_ENGAGEMENT_JSON` env or vault
+  `security-engagement`) — the model cannot supply its own. Intrusive
+  intents refused, per-role tool allowlists, audit JSONL per chat.
+- **zSecurity** (`lib/zsecurity.js`, `docs/ZSECURITY.md`): 4 tools — 43-tool
+  curriculum catalog, lab-VM install guides (text only), dry-run argv plans
+  (scope-gated; `dryRun:false` is approval-gated and only delegates to
+  security-agent scanners), defensive learning path. 18 intrusive tools
+  (Metasploit/sqlmap/Hydra/SET/…) are recognition-only and always refused.
+- **Speed** (`lib/speed.js`, `docs/SPEED.md`): latency tracker (EWMA/p50/p95
+  TTFT + tok/s + circuit breaker) feeding fastest-in-tier routing (tier
+  rules never traded for speed; cheapest-surface stays free-first),
+  per-chat isolated response cache (exact + semantic-lite, final text
+  only, `SPEED_CACHE=0` disables), bounded-parallel independent tool calls
+  (any approval-gated call forces serial), **hedging opt-in only**
+  (`SPEED_HEDGE=1` or per-request `hedge:true`; S/A legs, loser aborted
+  but may still bill), keep-warm **own-VPS only** (`SPEED_KEEP_WARM=1`;
+  `*.onrender.com` hard-refused — Render free hours are shared with
+  SKY MD), provider TLS warm on VPS boot, `/models` prefetch opt-in.
+  `speed_status` tool + `GET /api/speed/status`. Catalog +Compute Cheap
+  (S, paid) / XField (S, paid) / TrustedRouter (A, trial — pin uncensored
+  model ids, never auto/cheap/fast) and OpenUncensored base corrected to
+  `api.openuncensored.com` (B→A paid-only); speed claims vendor-reported,
+  verify live via the tracker.
+- **Mascot advanced** (`lib/mascot-advanced.js`, `docs/MASCOT_ADVANCED.md`):
+  snippet injected after the base mascot — 8 gestures, 8 expressions, eye
+  tracking, lip-sync (TTS replies drive the mouth), head-tilt spring,
+  blink/breath idle motion, speech bubble, 9 outfits (Settings picker),
+  tap combos, drag/fling physics. Anonymous defaults, telemetry locked
+  off, zero network calls, reduced-motion respected.
+
 ## Verify it yourself
 ```bash
 npm run check                      # server.js + all lib/*.js
 WAGENT_MOCK=1 AGENT_PASSWORD=test PORT=3847 node server.js
-curl localhost:3847/healthz        # version 5.2.0, catalog 179, features 127, tools 174
-curl -b cookies.txt localhost:3847/api/tools   # after login: 179 tools + flagship panel
+curl localhost:3847/healthz        # version 5.3.0, catalog 182, features 140, tools 196
+curl -b cookies.txt localhost:3847/api/tools   # after login: 201 tools + flagship panel
+curl localhost:3847/storage/dashboard          # 401 until login (Range stream too)
 curl localhost:3847/api/features   # 401 until you POST /api/login
-npm test                           # 127 tests incl. tools-tests (8) + mascot-tests (7) + god-eye-tests (17)
+npm test                           # full suite incl. storage/security-subagent/speed/zsecurity/mascot-advanced
 ```
 
 ## Honest limits
-- **Partial (23)**: local embeddings (optional dep), Chromium/fleet/
+- **Partial (27)**: storage federation bulk transfer (rclone/TeleDrive external, backends need your keys/accounts), hedging/keep-warm (opt-in by design), local embeddings (optional dep), local embeddings (optional dep), Chromium/fleet/
   screenshot/form-submit flows (need VPS Chromium + your approval), Devin PR
   flow, media/film rendering (free queues slow; local engines/GPU or paid
   keys for quality video), voice-call/local-voice provider hooks (need keys
