@@ -1,10 +1,10 @@
 'use strict';
-/* W Agent v5.4.1 — core UI: auth (sign up / log in / guest), saved chats,
+/* W Agent v5.4.2 — core UI: auth (sign up / log in / guest), saved chats,
    streaming chat with activity cards, computer panel, voice call, settings.
    Panels live in panels.js, mascot in mascot.js, design system in app.css. */
 const $=id=>document.getElementById(id);
 const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VERSION='5.4.1';
+const VERSION='5.4.2';
 
 /* ---------- theme ---------- */
 function applyTheme(t){document.body.dataset.theme=t;document.body.classList.toggle('light',t==='light');
@@ -28,10 +28,10 @@ function mascotState(st){try{if(window.WMascotUI)WMascotUI.setState(st);}catch(e
   $('mascotStatusText').textContent=STATUS_TEXT[st]||st;}
 function mascotGesture(g){try{if(window.WMascotUI)WMascotUI.gesture(g);}catch(e){}}
 function mountMascots(){if(!window.WMascotUI)return;
-  [['mascotLogin',132],['mascotSide',44],['mascotTop',52],['mascotHero',210],
-   ['mascotVoice',240],['mascotAbout',52]].forEach(([id,size])=>{
+  ['mascotLogin','mascotSide','mascotTop','mascotHero',
+   'mascotVoice','mascotAbout'].forEach(id=>{
     const el=$(id);if(el&&!el.dataset.mounted){el.dataset.mounted='1';
-      try{WMascotUI.mount(el,{size});}catch(e){}}});
+      try{WMascotUI.mount(el,{});}catch(e){}}});
   const outfit=localStorage.getItem('wa_outfit')||'default';
   try{WMascotUI.setOutfit(outfit);}catch(e){}
   $('mascotOutfit').value=outfit;}
@@ -153,7 +153,8 @@ async function enterApp(r,un){role=r;username=un;document.body.dataset.role=r;
   $('userAvatar').textContent=(isGuest()?'G':(un||'W')[0]).toUpperCase();
   $('sideVersion').textContent='W Agent v'+VERSION+' · '+r;
   $('logoutLabel').textContent=isGuest()?'Exit guest':'Logout';
-  $('input').placeholder=isGuest()?'Ask W Agent anything… (temporary chat)':'Give W Agent a task…';
+  $('input').placeholder='Ask W Agent anything…';
+  const hs=$('heroSub');if(hs)hs.textContent=isGuest()?'What shall we build today? Ask me anything — sign up to save chats and unlock my computer.':'What shall we build today, Wali? I can search, browse, code, run terminal commands and work while you watch my computer.';
   if(window.WPanels)WPanels.init(WA);
   await loadProviders();fillSettings();
   if(isGuest()){history=[];renderHistory();renderChatList();}
@@ -476,7 +477,8 @@ async function streamChat(){setStreaming(true);mascotState('thinking');
         else if(e.type==='plan'){if(window.WPanels)WPanels.load('tasks').catch(()=>{});
           activityCard('Plan updated',(e.todos||[]).map(t=>t.text).join(' · ').slice(0,160),'done');}
         else if(e.type==='fallback'){activityCard('Provider fallback',
-          (e.from||'provider')+' failed — trying next…','warn');}
+          (e.from||'provider')+' failed'+(e.error?' — '+String(e.error).slice(0,180):'')+
+          ' · trying next…','warn');}
         else if(e.type==='approval'){/* handled via done.pendingApproval */}
         else if(e.type==='done'){finished=true;row.remove();
           if(!e.reply&&streamed)e.reply=streamed;
@@ -510,6 +512,19 @@ document.querySelectorAll('.mode-chip').forEach(chip=>chip.onclick=()=>{
   chip.setAttribute('aria-pressed',chip.classList.contains('on'));});
 document.querySelectorAll('.chip[data-prompt]').forEach(chip=>chip.onclick=()=>{
   $('input').value=chip.dataset.prompt;autoGrow();updateCharHint();send();});
+document.querySelectorAll('.chip[data-action="voice"]').forEach(chip=>chip.onclick=()=>{
+  if(isGuest()){toast('Sign up free to unlock voice call');mascotGesture('wave');return;}
+  const b=$('callBtn');if(b)b.click();});
+/* hero parallax: mascot drifts gently toward the pointer (fine pointers) */
+(function(){const es=$('emptyState');if(!es||!window.matchMedia)return;
+  if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  let raf=0;es.addEventListener('pointermove',e=>{if(raf)return;
+    raf=requestAnimationFrame(()=>{raf=0;const r=es.getBoundingClientRect();
+      es.style.setProperty('--hero-x',(((e.clientX-r.left)/r.width-.5)*14).toFixed(1)+'px');
+      es.style.setProperty('--hero-y',(((e.clientY-r.top)/r.height-.5)*10).toFixed(1)+'px');});});
+  es.addEventListener('pointerleave',()=>{es.style.setProperty('--hero-x','0px');
+    es.style.setProperty('--hero-y','0px');});})();
 $('attachBtn').onclick=()=>{if(isGuest()){toast('Image attach needs an account');return;}
   $('img').click();};
 $('img').onchange=()=>{const f=$('img').files[0];if(!f)return;

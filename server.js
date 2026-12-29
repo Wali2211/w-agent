@@ -863,7 +863,7 @@ async function agentLoop(messages,prefProvider,prefModel,emit,opts={}){
         msgs.push({role:'tool',tool_call_id:c.id,content:esc(JSON.stringify(result))});
       }}
     return{reply:`Stopped after ${maxSteps} steps. Say continue.`,provider:p.name,model};
-  }catch(e){lastErr=e;emit({type:'fallback',from:p.name,error:String(e.message).slice(0,200)});}}
+  }catch(e){lastErr=e;console.log('[provider-fail]',p.id,model,String(e.message).slice(0,300));emit({type:'fallback',from:p.name,error:String(e.message).slice(0,200)});}}
   throw lastErr||new Error('all providers failed');}
 
 /* ===== zip (store method) for workspace download ===== */
@@ -894,7 +894,7 @@ function zipWorkspace(){const files=[];const walk=(d,r='')=>{
    Devin per-task workspace/PR flow · Gemini editable-plan research ·
    Lindy routines/dry-run · LangGraph checkpoint/HITL resume.
    VPS primary (Altare 4GB): W_AGENT_MODE=vps|render (auto: render if RENDER set). */
-const VERSION='5.4.1';
+const VERSION='5.4.2';
 const MODE=(process.env.W_AGENT_MODE||(process.env.RENDER?'render':'vps')).toLowerCase();
 const LIMITS=MODE==='vps'
  ?{subagents:8,steps:40,browser:true,schedulerMs:15000,memChunks:4000,evalProviders:6}

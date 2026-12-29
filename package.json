@@ -1,6 +1,6 @@
 {
   "name": "w-agent",
-  "version": "5.4.1",
+  "version": "5.4.2",
   "description": "W Agent v5.4 by Muhammed Wali - uncensored agent, VPS primary (Altare 4GB), planner/subagents/memory/browser fleet/media/terminal/voice-call/tools registry + storage federation/security subagents/speed/zsecurity/mascot-advanced + v5.4 advanced agent UI (sidebar/saved chats/computer panel/3D mascot/voice overlay)",
   "main": "server.js",
   "scripts": {

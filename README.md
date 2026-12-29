@@ -1,9 +1,17 @@
-# W Agent v5.4 by Muhammed Wali
+# W Agent v5.4.2 by Muhammed Wali
 
 Private, mobile-first, **uncensored-first** task agent. **VPS-first**
 (Altare 4GB primary, always-on Docker stack); Render free is only a sleeping
 fallback. Default model chain is abliterated/uncensored providers only —
 filtered providers (OpenRouter/Groq) stay quarantined unless `ALLOW_FILTERED=1`.
+
+## v5.4.2 — UI/UX + mascot polish (2026-12-29)
+
+Gold/violet concept styling, hero mascot beside "W Agent is ready" with
+glow/parallax/idle wave, CSS-driven mascot sizing (mobile overlap fixed),
+temporary-chat badge + composer placeholder mobile fixes, distinct settings
+icon, Create image / Deep research / Write code / Voice call chips, and
+provider-fallback cards now show the actual error reason.
 
 ## v5.4.0 — advanced agent UI + accounts/guest (2026-12-29)
 

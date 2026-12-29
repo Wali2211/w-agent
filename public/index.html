@@ -8,7 +8,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#070812">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230b0e1e'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='%2300e5ff' font-family='sans-serif' font-weight='bold'%3EW%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="/css/app.css?v=5.4.1">
+<link rel="stylesheet" href="/css/app.css?v=5.4.2">
 <link rel="stylesheet" href="/vendor/xterm.css">
 <script>try{if(localStorage.getItem('wa_theme')==='light'){document.documentElement.dataset.theme='light';}}catch(e){}</script>
 </head>
@@ -33,7 +33,10 @@
 <symbol id="i-flask" viewBox="0 0 24 24"><path d="M10 3h4M10 3v6L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V3M7.5 15h9"/></symbol>
 <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5.5"/></symbol>
 <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 16.5h5"/></symbol>
-<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="17" r="2.2"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4.5 18 5-5 3.5 3.5 2.5-2.5 4 4"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4.5v15M16 7v10M20 10v4"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
 <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9Z"/></symbol>
 <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3M13 15h5"/></symbol>
 <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8A2 2 0 0 1 21 9.5v8A2 2 0 0 1 19 19.5H5A2 2 0 0 1 3 17.5v-10Z"/></symbol>
@@ -65,7 +68,7 @@
   <div class="login-card">
     <div id="mascotLogin" class="mascot-slot mascot-lg" aria-hidden="true"></div>
     <h1>W <span class="grad">Agent</span></h1>
-    <p class="login-sub">by Muhammed Wali · your advanced personal agent</p>
+    <p class="login-sub">Your private AI computer — by Muhammed Wali</p>
     <div class="auth-tabs" role="tablist">
       <button id="tabSignup" class="auth-tab" role="tab">Sign up</button>
       <button id="tabLogin" class="auth-tab active" role="tab">Log in</button>
@@ -130,7 +133,7 @@
     <div class="side-foot">
       <button id="installBtn" class="btn btn-ghost hidden"><svg class="ic"><use href="#i-download"/></svg>Install app</button>
       <div class="user-chip"><span class="avatar-dot" id="userAvatar">W</span>
-        <span class="user-meta"><b id="userName">Wali</b><small id="sideVersion">W Agent v5.4.1</small></span>
+        <span class="user-meta"><b id="userName">Wali</b><small id="sideVersion">W Agent v5.4.2</small></span>
         <button id="sideThemeBtn" class="icon-btn" aria-label="Toggle theme"><svg class="ic"><use href="#i-sun"/></svg></button>
       </div>
     </div>
@@ -146,7 +149,7 @@
           <div id="mascotStatus" class="status-pill" role="status" aria-live="polite"><span class="pulse-dot"></span><span id="mascotStatusText">Ready</span></div>
         </div>
       </div>
-      <span id="tempBadge" class="temp-badge hidden"><svg class="ic"><use href="#i-clock"/></svg>Temporary chat — not saved</span>
+      <span id="tempBadge" class="temp-badge hidden"><svg class="ic"><use href="#i-clock"/></svg><span>Temporary chat<span class="badge-rest"> — not saved</span></span></span>
       <div class="top-spacer"></div>
       <div class="model-picker" title="Provider and model">
         <select id="provider" aria-label="Provider"></select>
@@ -166,14 +169,18 @@
     <main id="mainScroll" class="main-scroll">
       <section id="view-chat" class="view active">
         <div id="emptyState" class="empty-state">
-          <div id="mascotHero" class="mascot-slot mascot-hero" aria-hidden="true"></div>
-          <h1 class="hero-title">Hi, I’m <span class="grad-text">W Agent</span></h1>
-          <p class="hero-sub">Give me a task — I can search, browse, code, run terminal commands, manage your accounts and work while you watch my computer.</p>
+          <div class="hero-head">
+            <div class="hero-mascot-wrap"><div id="mascotHero" class="mascot-slot mascot-hero" aria-hidden="true"></div></div>
+            <div class="hero-copy">
+              <h1 class="hero-title">W Agent is <span class="grad-text">ready</span></h1>
+              <p class="hero-sub" id="heroSub">What shall we build today, Wali? I can search, browse, code, run terminal commands and work while you watch my computer.</p>
+            </div>
+          </div>
           <div class="chips">
-            <button class="chip" data-prompt="Search the web for the latest AI agent news and summarize the top 5 stories with links."><svg class="ic"><use href="#i-globe"/></svg>Search the web</button>
-            <button class="chip" data-prompt="Check my GitHub repositories and tell me which ones need attention."><svg class="ic"><use href="#i-stack"/></svg>Check my repos</button>
-            <button class="chip" data-prompt="Make a plan to grow my WhatsApp bot and save it as goals and tasks."><svg class="ic"><use href="#i-tasks"/></svg>Plan a project</button>
-            <button class="chip" data-prompt="Write and run a small script that shows system info, then explain the output."><svg class="ic"><use href="#i-term"/></svg>Code &amp; run</button>
+            <button class="chip" data-prompt="Create an image of a futuristic gold and violet AI mascot, then show me the result."><svg class="ic"><use href="#i-image"/></svg>Create image</button>
+            <button class="chip" data-prompt="Deep research: search the web for the latest AI agent news and summarize the top 5 stories with links."><svg class="ic"><use href="#i-globe"/></svg>Deep research</button>
+            <button class="chip" data-prompt="Write code for a small useful script, run it, and explain the output."><svg class="ic"><use href="#i-code"/></svg>Write code</button>
+            <button class="chip" data-action="voice"><svg class="ic"><use href="#i-wave"/></svg>Voice call</button>
             <button class="chip" data-prompt="What tools and providers do you have available right now? List the best ones."><svg class="ic"><use href="#i-spark"/></svg>What can you do?</button>
           </div>
         </div>
@@ -369,7 +376,7 @@ scene "Chase" dur=6s
         <div class="card about-card">
           <div id="mascotAbout" class="mascot-slot mascot-md" aria-hidden="true"></div>
           <div><h3>W Agent by Muhammed Wali</h3>
-          <p class="small">Version <b id="aboutVersion">5.4.1</b> · Saved chats, computer panel, 3D mascot, voice call, tools, fleet, terminal and God Eye.</p></div>
+          <p class="small">Version <b id="aboutVersion">5.4.2</b> · Saved chats, computer panel, 3D mascot, voice call, tools, fleet, terminal and God Eye.</p></div>
         </div>
       </section>
     </main>
@@ -380,7 +387,7 @@ scene "Chase" dur=6s
         <div class="composer-row">
           <button id="attachBtn" class="icon-btn" aria-label="Attach image" title="Attach image"><svg class="ic"><use href="#i-attach"/></svg></button>
           <input id="img" type="file" accept="image/*" class="hidden">
-          <textarea id="input" rows="1" placeholder="Give W Agent a task…" aria-label="Message W Agent"></textarea>
+          <textarea id="input" rows="1" placeholder="Ask W Agent anything…" aria-label="Message W Agent"></textarea>
           <button id="micBtn" class="icon-btn" aria-label="Voice input" title="Voice input"><svg class="ic"><use href="#i-mic"/></svg></button>
           <button id="sendBtn" class="send-btn" aria-label="Send"><svg class="ic"><use href="#i-send"/></svg></button>
           <button id="stopBtn" class="stop-btn hidden" aria-label="Stop generating"><svg class="ic"><use href="#i-stop"/></svg></button>
@@ -502,8 +509,8 @@ scene "Chase" dur=6s
 <script src="/tools-client.js"></script>
 <script src="/god-eye-client.js"></script>
 <script src="/storage-client.js"></script>
-<script src="/js/mascot.js?v=5.4.1"></script>
-<script src="/js/panels.js?v=5.4.1"></script>
-<script src="/js/app.js?v=5.4.1"></script>
+<script src="/js/mascot.js?v=5.4.2"></script>
+<script src="/js/panels.js?v=5.4.2"></script>
+<script src="/js/app.js?v=5.4.2"></script>
 </body>
 </html>

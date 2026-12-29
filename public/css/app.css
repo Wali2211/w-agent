@@ -1101,3 +1101,109 @@ body[data-role="guest"] .side-nav{display:none!important}
 #sidebar{z-index:80}
 .scrim{z-index:65}
 @media(max-width:900px){.computer{z-index:75}}
+
+/* ===== v5.4.2 polish: gold/violet concept richness, mascot depth, mobile ===== */
+:root{--gold:#f5c451;--gold-2:#e09a2b;
+  --grad-gold:linear-gradient(120deg,#f9dc9a 0%,#f0b84a 42%,#c77f1a 100%);
+  --grad-hero:linear-gradient(100deg,#f7d08a 0%,#f0b84a 34%,#a855f7 78%,#6366f1 100%)}
+body[data-theme="light"],body.light{--gold:#a86f08;--gold-2:#8a5c06;
+  --grad-hero:linear-gradient(100deg,#9a6508 0%,#c07f10 34%,#7c3aed 80%,#4f46e5 100%)}
+body::before{background:
+  radial-gradient(560px 380px at 12% -6%,rgba(245,196,81,.12),transparent 65%),
+  radial-gradient(640px 440px at 92% 4%,rgba(168,85,247,.16),transparent 65%),
+  radial-gradient(720px 520px at 50% 112%,rgba(99,102,241,.1),transparent 65%),
+  linear-gradient(180deg,var(--bg-2),var(--bg) 42%)}
+body[data-theme="light"]::before,body.light::before{background:
+  radial-gradient(560px 380px at 12% -6%,rgba(245,196,81,.2),transparent 65%),
+  radial-gradient(640px 440px at 92% 4%,rgba(168,85,247,.15),transparent 65%),
+  linear-gradient(180deg,#fffdf7,var(--bg) 46%)}
+.grad-text,.hero-title span,.login-card h1 .grad{
+  background:var(--grad-hero);-webkit-background-clip:text;background-clip:text;color:transparent}
+.new-chat-btn{background:linear-gradient(115deg,#f9dc9a,#f0b84a 46%,#8b5cf6 130%);
+  color:#2a1a04;box-shadow:0 10px 30px rgba(240,184,74,.32)}
+.new-chat-btn kbd{background:rgba(42,26,4,.14);color:#2a1a04;border-color:rgba(42,26,4,.2)}
+.auth-tab.active{background:linear-gradient(115deg,#f9dc9a,#f0b84a 55%,#8b5cf6 135%);color:#2a1a04;
+  box-shadow:0 6px 18px rgba(240,184,74,.35)}
+#sendBtn{background:var(--grad-gold);color:#2a1a04;box-shadow:0 8px 24px rgba(240,184,74,.42)}
+.composer:focus-within{border-color:rgba(245,196,81,.55);
+  box-shadow:0 0 0 3px rgba(245,196,81,.14),var(--shadow)}
+.chip:hover{border-color:rgba(245,196,81,.55);color:var(--text)}
+.chip .ic{color:var(--gold)}
+button:active{transform:scale(.97)}
+.icon-btn:active,.chip:active,.nav-item:active{transform:scale(.94)}
+
+/* mascot slots: CSS is the single source of size; SVG fills the slot */
+.mascot-slot{position:relative}
+.mascot-slot .wm2{width:100%!important;height:100%!important}
+#mascotLogin{width:148px;height:148px;margin:0 auto 6px}
+#mascotSide{width:44px;height:44px}
+#mascotTop{width:46px;height:46px}
+#mascotHero{width:196px;height:196px;margin:0}
+#mascotVoice{width:224px;height:224px;margin:0 auto 4px}
+#mascotAbout{width:52px;height:52px}
+.hero-mascot-wrap{position:relative;flex:0 0 auto;
+  transform:translate(var(--hero-x,0px),var(--hero-y,0px));
+  transition:transform .45s var(--ease)}
+.hero-mascot-wrap::before{content:"";position:absolute;inset:6% -8% -2%;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(245,196,81,.28),rgba(168,85,247,.16) 58%,transparent 74%);
+  filter:blur(6px);animation:heroGlow 4.2s ease-in-out infinite}
+@keyframes heroGlow{0%,100%{opacity:.75;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}
+#mascotLogin::before{content:"";position:absolute;inset:8% -4% 0;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(245,196,81,.24),rgba(168,85,247,.14) 60%,transparent 75%);
+  filter:blur(6px);pointer-events:none}
+.login-card h1{margin-top:8px;position:relative}
+.voice-card h2{margin-top:10px}
+
+/* hero head: mascot beside copy on desktop, stacked on mobile */
+.hero-head{display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.hero-copy{text-align:left;min-width:0}
+.hero-title{margin-top:0;font-size:clamp(32px,5.2vw,48px)}
+.hero-sub{margin-top:10px}
+.empty-state{max-width:780px}
+
+/* skeleton shimmer utility */
+.skeleton{border-radius:12px;min-height:16px;color:transparent!important;
+  background:linear-gradient(100deg,var(--surface) 40%,var(--surface-2) 50%,var(--surface) 60%);
+  background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+
+/* composer: placeholder never wraps/clips */
+.composer textarea#input{overflow-x:hidden}
+.composer textarea#input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+@media(max-width:900px){
+  #mascotHero{width:158px;height:158px}
+  .hero-head{gap:2px}
+}
+@media(max-width:640px){
+  .hero-head{flex-direction:column;text-align:center}
+  .hero-copy{text-align:center}
+  .hero-title{font-size:34px}
+  .hero-sub{font-size:14.5px;margin-left:auto;margin-right:auto}
+  #mascotHero{width:148px;height:148px}
+  #mascotLogin{width:122px;height:122px}
+  #mascotVoice{width:172px;height:172px}
+  #mascotTop{width:40px;height:40px}
+  .top-brand{display:none}
+  .temp-badge{max-width:none;overflow:visible;text-overflow:clip;flex:0 1 auto}
+  .temp-badge .badge-rest{display:none}
+  .topbar{gap:4px;padding-left:calc(8px + var(--sal));padding-right:calc(8px + var(--sar))}
+  .composer-hint{display:none}
+  .guest-banner{font-size:12.5px}
+  .login-card{padding:28px 20px 24px}
+  .chips{gap:8px;margin-top:22px}
+  .chip{padding:10px 14px;font-size:13.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .hero-mascot-wrap,.hero-mascot-wrap::before,.skeleton{animation:none!important;transition:none!important}
+  button:active,.icon-btn:active,.chip:active{transform:none}
+}
+
+/* v5.4.2 self-review iteration */
+.toast{top:calc(72px + var(--sat));bottom:auto;z-index:120}
+.login-card #loginBtn{background:linear-gradient(115deg,#f9dc9a,#f0b84a 55%,#8b5cf6 135%);
+  color:#2a1a04;box-shadow:0 10px 30px rgba(240,184,74,.35)}
+.computer-tabs{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);
+  mask-image:linear-gradient(90deg,#000 88%,transparent)}
+@media(max-width:640px){.toast{top:calc(64px + var(--sat));max-width:calc(100vw - 32px);text-align:center}}

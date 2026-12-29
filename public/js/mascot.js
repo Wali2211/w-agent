@@ -118,6 +118,16 @@
     '  transition:opacity .25s ease,transform .35s cubic-bezier(.34,1.56,.64,1);',
     '  transform:scale(.6)}',
     '.wm2-screen-glow{opacity:.55;transition:opacity .3s}',
+    /* v5.4.2 depth: soft drop shadow + idle wave + idle sparkles */
+    '.wm2 svg{filter:drop-shadow(0 14px 22px rgba(20,10,60,.38))}',
+    '.wm2-state-idle .wm2-arm-l{animation:wm2-wave 4.8s ease-in-out infinite}',
+    '@keyframes wm2-wave{0%,58%,100%{transform:rotate(0)}',
+    '  64%{transform:translate(-10px,-30px) rotate(42deg)}',
+    '  70%{transform:translate(-13px,-31px) rotate(26deg)}',
+    '  76%{transform:translate(-10px,-30px) rotate(42deg)}',
+    '  82%{transform:translate(-13px,-31px) rotate(26deg)}',
+    '  88%{transform:translate(-10px,-30px) rotate(38deg)}}',
+    '.wm2-state-idle .wm2-sparkles{opacity:.85}',
     '.wm2-codelines{opacity:0;transition:opacity .3s}',
     '.wm2-screen-w{opacity:1;transition:opacity .3s}',
 
