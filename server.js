@@ -683,12 +683,12 @@ async function callModel(p,model,messages,useTools,onToken,temperature,callOpts=
     if(/JSON only/.test(user))return{role:'assistant',content:'{"ok":true}'};
     if(/3 steps/.test(user))return{role:'assistant',content:'1. build\n2. test\n3. deploy'};
     return{role:'assistant',content:'Mock reply: '+String(user).slice(0,200)};}
+  const _onTok=onToken?d=>{if(_ttft===null)_ttft=Date.now()-_t0;onToken(d);}:null;
   const body={model,messages,temperature:temperature??0.7,max_tokens:4096,stream:!!_onTok};
   if(useTools){body.tools=openAiTools;body.tool_choice='auto';}
   const c=new AbortController(),t=setTimeout(()=>c.abort(),120000);
   if(callOpts.signal){if(callOpts.signal.aborted)c.abort();
    else callOpts.signal.addEventListener('abort',()=>c.abort(),{once:true});}
-  const _onTok=onToken?d=>{if(_ttft===null)_ttft=Date.now()-_t0;onToken(d);}:null;
   try{const r=await fetch(p.base.replace(/\/$/,'')+'/chat/completions',
     {method:'POST',headers:{Authorization:'Bearer '+p.key,'Content-Type':'application/json'},
      body:JSON.stringify(body),signal:c.signal});
@@ -894,7 +894,7 @@ function zipWorkspace(){const files=[];const walk=(d,r='')=>{
    Devin per-task workspace/PR flow · Gemini editable-plan research ·
    Lindy routines/dry-run · LangGraph checkpoint/HITL resume.
    VPS primary (Altare 4GB): W_AGENT_MODE=vps|render (auto: render if RENDER set). */
-const VERSION='5.4.0';
+const VERSION='5.4.1';
 const MODE=(process.env.W_AGENT_MODE||(process.env.RENDER?'render':'vps')).toLowerCase();
 const LIMITS=MODE==='vps'
  ?{subagents:8,steps:40,browser:true,schedulerMs:15000,memChunks:4000,evalProviders:6}

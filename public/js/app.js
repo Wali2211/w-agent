@@ -1,10 +1,10 @@
 'use strict';
-/* W Agent v5.4.0 — core UI: auth (sign up / log in / guest), saved chats,
+/* W Agent v5.4.1 — core UI: auth (sign up / log in / guest), saved chats,
    streaming chat with activity cards, computer panel, voice call, settings.
    Panels live in panels.js, mascot in mascot.js, design system in app.css. */
 const $=id=>document.getElementById(id);
 const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const VERSION='5.4.0';
+const VERSION='5.4.1';
 
 /* ---------- theme ---------- */
 function applyTheme(t){document.body.dataset.theme=t;document.body.classList.toggle('light',t==='light');
